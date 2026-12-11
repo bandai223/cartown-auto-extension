@@ -9,9 +9,9 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
   console.debug('[Car Town Auto] Not on game domain, content script exiting.');
 } else {
   // --- Trusted-click bridge ---
-  // The background only attaches the debugger while the game tab is focused;
-  // a click requested while browsing elsewhere comes back deferred. Keep it
-  // pending and resend the moment the game tab is visible/focused again.
+  // Trusted clicks work from a background game tab (focus is emulated for
+  // the click). If one is ever deferred, keep it pending and resend when
+  // the game tab becomes visible/focused again.
   let lastT = 0;
   let ctPendingClick = null;
   function forward(d) {

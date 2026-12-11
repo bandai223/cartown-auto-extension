@@ -12,7 +12,7 @@
 // Bay states: WorkBayFloorObj._stateType 0=empty, 1=Car Wash running,
 //             2=other long job, 3=ready to collect (coin icon),
 //             4=expired/spoiled job — click to collect, then bay is empty.
-window.__ctEngineVer = '3.8.2';
+window.__ctEngineVer = '3.8.3';
 window.__ctAutoStop = function () {
   if (window.__ctAutoTimer) clearInterval(window.__ctAutoTimer);
   window.__ctAutoTimer = null;
@@ -218,10 +218,6 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
 
   // 1) Max Workers popup: ask background for a trusted click on its X (proven coords, scaled).
   if (maxWorkers) {
-    if (document.hidden) {
-      status.action = 'Max Workers popup open — closing deferred until the game tab is focused';
-      return status;
-    }
     status.click = {
       x: Math.round(window.innerWidth * 1575 / 2344),
       y: Math.round(window.innerHeight * 325 / 1301)
@@ -307,12 +303,6 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
     status.action = 'waiting: worker limit reached (' + status.activeJobs + '/' + workerCount + ' jobs running)';
     return status;
   }
-  if (menuOpen && document.hidden) {
-    // Background gate only attaches the debugger while the game tab is
-    // focused, so don't fire (or strand) a Start click from a hidden tab.
-    status.action = 'Service Menu open — Start click deferred until the game tab is focused';
-    return status;
-  }
   if (menuOpen && card) {
     if (card.start && card.start.x >= 0 && card.start.x <= 760 && card.start.y >= 0 && card.start.y <= 700) {
       status.click = toClient(card.start.x, card.start.y);
@@ -351,12 +341,6 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
     return status;
   }
   if (emptyBay) {
-    if (document.hidden) {
-      // Opening the menu now would strand it open: the trusted Start click
-      // can't attach until the game tab is focused (v3.8.1+). Wait instead.
-      status.action = 'empty bay available — opening Service Menu deferred until the game tab is focused';
-      return status;
-    }
     clickObj(emptyBay.obj);
     status.action = 'opened Service Menu on empty bay h=' + emptyBay.h;
     return status;

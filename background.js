@@ -6,7 +6,7 @@
 async function ensureEngine(tabId) {
   const has = await chrome.scripting.executeScript({
     target: { tabId: tabId },
-    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && window.__ctEngineVer === '3.8.2'; },
+    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && window.__ctEngineVer === '3.8.3'; },
     world: 'MAIN'
   });
   if (!has || !has[0] || !has[0].result) {
@@ -57,19 +57,14 @@ async function trustedClick(tabId, x, y) {
     const tab = await chrome.tabs.get(tabId);
     // Only ever debug the Car Town tab — never whatever tab is active.
     if (!CT_GAME_URL_RE.test(tab.url || '')) throw new Error('trusted click refused: not the Car Town tab');
-    // Edge shows its "started debugging this browser" banner on every tab
-    // while a debugger is attached, and CDP input to a background tab is
-    // unreliable anyway. So only attach while the game tab is the focused
-    // active tab; otherwise defer (the engine retries on a later tick).
-    const win = tab.windowId != null ? await chrome.windows.get(tab.windowId) : null;
-    if (!tab.active || !win || !win.focused) {
-      const err = new Error('trusted click deferred: Car Town tab is not focused');
-      err.ctDeferred = true;
-      throw err;
-    }
     const target = { tabId: tab.id };
     await chrome.debugger.attach(target, '1.3');
     try {
+      // Works from a background tab too: CDP input is dropped unless the
+      // target believes it is focused, so emulate focus for this click.
+      // Edge's "started debugging this browser" banner shows on every tab
+      // while attached — it clears right after we detach below.
+      try { await chrome.debugger.sendCommand(target, 'Emulation.setFocusEmulationEnabled', { enabled: true }); } catch (e) {}
       await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
         type: 'mousePressed', x: x, y: y, button: 'left', buttons: 1, clickCount: 1
       });

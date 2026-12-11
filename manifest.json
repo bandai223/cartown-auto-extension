@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Car Town Auto",
-  "version": "3.8.2",
+  "version": "3.8.3",
   "description": "Car Town Service menu",
   "permissions": ["scripting", "activeTab", "storage", "debugger"],
   "host_permissions": ["https://cartown.fbgamesweb.com/*"],
