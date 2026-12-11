@@ -6,7 +6,7 @@
 async function ensureEngine(tabId) {
   const has = await chrome.scripting.executeScript({
     target: { tabId: tabId },
-    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && window.__ctEngineVer === '3.8.0'; },
+    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && window.__ctEngineVer === '3.8.1'; },
     world: 'MAIN'
   });
   if (!has || !has[0] || !has[0].result) {
@@ -47,19 +47,42 @@ function ctUpdateBadge(st) {
   } catch (e) {}
 }
 
+const CT_GAME_URL_RE = /^https:\/\/cartown\.fbgamesweb\.com\//;
+// Trusted clicks are serialized so attach/detach can never overlap.
+let ctTrustedClickQueue = Promise.resolve();
+
 async function trustedClick(tabId, x, y) {
-  const target = { tabId: tabId };
-  await chrome.debugger.attach(target, '1.3');
-  try {
-    await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
-      type: 'mousePressed', x: x, y: y, button: 'left', buttons: 1, clickCount: 1
-    });
-    await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
-      type: 'mouseReleased', x: x, y: y, button: 'left', buttons: 0, clickCount: 1
-    });
-  } finally {
-    try { await chrome.debugger.detach(target); } catch (e) {}
-  }
+  const run = async function () {
+    if (!Number.isInteger(tabId)) throw new Error('trusted click refused: no tab');
+    const tab = await chrome.tabs.get(tabId);
+    // Only ever debug the Car Town tab — never whatever tab is active.
+    if (!CT_GAME_URL_RE.test(tab.url || '')) throw new Error('trusted click refused: not the Car Town tab');
+    // Edge shows its "started debugging this browser" banner on every tab
+    // while a debugger is attached, and CDP input to a background tab is
+    // unreliable anyway. So only attach while the game tab is the focused
+    // active tab; otherwise defer (the engine retries on a later tick).
+    const win = tab.windowId != null ? await chrome.windows.get(tab.windowId) : null;
+    if (!tab.active || !win || !win.focused) {
+      const err = new Error('trusted click deferred: Car Town tab is not focused');
+      err.ctDeferred = true;
+      throw err;
+    }
+    const target = { tabId: tab.id };
+    await chrome.debugger.attach(target, '1.3');
+    try {
+      await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
+        type: 'mousePressed', x: x, y: y, button: 'left', buttons: 1, clickCount: 1
+      });
+      await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
+        type: 'mouseReleased', x: x, y: y, button: 'left', buttons: 0, clickCount: 1
+      });
+    } finally {
+      try { await chrome.debugger.detach(target); } catch (e) {}
+    }
+  };
+  const result = ctTrustedClickQueue.then(run, run);
+  ctTrustedClickQueue = result.catch(function () {});
+  return result;
 }
 
 chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
@@ -119,9 +142,19 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
         }
         sendResponse({ ok: true });
       } else if (msg.type === 'trustedClick') {
-        if (!senderTabId) { sendResponse({ ok: false, error: 'no sender tab' }); return; }
-        await trustedClick(senderTabId, msg.x, msg.y);
-        sendResponse({ ok: true });
+        // Sender tab only (the game tab that asked) — never msg.tabId or the
+        // active tab, which would attach the debugger to an unrelated page.
+        const senderTab = sender.tab;
+        if (!senderTab || !Number.isInteger(senderTab.id) || !CT_GAME_URL_RE.test(senderTab.url || '')) {
+          sendResponse({ ok: false, error: 'trusted clicks are restricted to the Car Town tab' });
+          return;
+        }
+        try {
+          await trustedClick(senderTab.id, msg.x, msg.y);
+          sendResponse({ ok: true });
+        } catch (e) {
+          sendResponse({ ok: false, skipped: !!(e && e.ctDeferred), error: String((e && e.message) || e) });
+        }
       } else if (msg.type === 'status') {
         const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
         const tabId = msg.tabId || senderTabId || (tabs[0] && tabs[0].id);

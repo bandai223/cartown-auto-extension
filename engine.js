@@ -12,7 +12,7 @@
 // Bay states: WorkBayFloorObj._stateType 0=empty, 1=Car Wash running,
 //             2=other long job, 3=ready to collect (coin icon),
 //             4=expired/spoiled job — click to collect, then bay is empty.
-window.__ctEngineVer = '3.8.0';
+window.__ctEngineVer = '3.8.1';
 window.__ctAutoStop = function () {
   if (window.__ctAutoTimer) clearInterval(window.__ctAutoTimer);
   window.__ctAutoTimer = null;
