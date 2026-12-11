@@ -1,6 +1,6 @@
 # Car Town Auto
 
-**Version 3.7.26** · Microsoft Edge / Google Chrome extension
+**Version 3.8.0** · Microsoft Edge / Google Chrome extension
 
 Car Town Auto is an unofficial browser extension for Car Town. It adds an in-page overlay for managing service jobs and racing from the game page.
 
@@ -46,7 +46,7 @@ Car Town Auto is an unofficial browser extension for Car Town. It adds an in-pag
 | Item | Details |
 | --- | --- |
 | Extension name | Car Town Auto |
-| Current version | 3.7.26 |
+| Current version | 3.8.0 |
 | Description | Car Town Service menu |
 | Extension format | Chromium Manifest V3 |
 | Supported browsers | Microsoft Edge and Google Chrome |
