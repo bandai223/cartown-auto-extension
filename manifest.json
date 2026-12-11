@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Car Town Auto",
+  "version": "3.7.26",
+  "description": "Car Town Service menu",
+  "permissions": ["scripting", "activeTab", "storage", "debugger"],
+  "host_permissions": ["https://cartown.fbgamesweb.com/*"],
+  "background": { "service_worker": "background.js" },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": { "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" }, "default_title": "Car Town Auto" },
+  "content_scripts": [
+    {
+      "matches": ["https://cartown.fbgamesweb.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    { "resources": ["engine.js", "fonts/Geist-Variable.woff2"], "matches": ["https://cartown.fbgamesweb.com/*"] }
+  ]
+}

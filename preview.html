@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Town Auto — overlay preview</title>
+<style>
+  @font-face { font-family:'Geist'; src:url('fonts/Geist-Variable.woff2') format('woff2'); font-weight:100 900; font-style:normal; font-display:swap; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    padding: 56px;
+    color: #f6f2e8;
+    background:
+      radial-gradient(circle at 18% 15%, rgba(255, 194, 54, .22), transparent 30%),
+      linear-gradient(140deg, #18243f 0%, #263f70 52%, #9a6c16 52%, #c28b19 100%);
+    font-family: 'Geist', system-ui, sans-serif;
+  }
+  .game {
+    position: relative;
+    min-height: calc(100vh - 112px);
+    overflow: hidden;
+    border: 3px solid #f5c13c;
+    border-radius: 22px;
+    background:
+      linear-gradient(rgba(18, 30, 54, .18), rgba(18, 30, 54, .18)),
+      repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 2px, transparent 2px 74px),
+      #d6a628;
+    box-shadow: 0 28px 70px rgba(9, 15, 28, .45);
+  }
+  .garage {
+    position: absolute;
+    left: 9%;
+    bottom: 12%;
+    width: 58%;
+    height: 38%;
+    border: 6px solid #d7e0ef;
+    border-bottom-width: 14px;
+    border-radius: 8px 8px 0 0;
+    background: linear-gradient(#dfe8f4 0 16%, #b6c4d9 16% 100%);
+    box-shadow: inset 0 -34px 0 rgba(52, 67, 91, .18);
+  }
+  .garage::before {
+    content: '';
+    position: absolute;
+    inset: 18% 11% 0;
+    background: repeating-linear-gradient(90deg, #324560 0 12%, #25354d 12% 19%);
+  }
+  .car {
+    position: absolute;
+    left: 46%;
+    bottom: 18%;
+    width: 155px;
+    height: 55px;
+    border-radius: 42px 50px 22px 18px;
+    background: #e64d43;
+    box-shadow: inset 0 12px 0 rgba(255,255,255,.18), 0 14px 0 rgba(23, 30, 42, .22);
+  }
+  .car::before {
+    content: '';
+    position: absolute;
+    left: 38px;
+    top: -24px;
+    width: 69px;
+    height: 38px;
+    border-radius: 24px 28px 4px 4px;
+    background: #293f66;
+  }
+  .car::after {
+    content: '';
+    position: absolute;
+    left: 15px;
+    bottom: -13px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #1b2537;
+    box-shadow: 96px 0 0 #1b2537;
+  }
+  .caption {
+    position: absolute;
+    right: 26px;
+    top: 24px;
+    max-width: 320px;
+    color: #fff7d8;
+    text-align: right;
+    text-shadow: 0 2px 0 rgba(22, 35, 57, .55);
+  }
+  .caption strong { display: block; font-size: 24px; }
+  .caption span { font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="game" aria-label="Car Town game mockup">
+  <div class="garage"></div>
+  <div class="car"></div>
+  <div class="caption"><strong>Car Town</strong><span>Overlay preview fixture</span></div>
+</div>
+<script>
+  // Local fixture only: bypass the production domain guard and stub the
+  // extension APIs used by the overlay so the UI can be reviewed offline.
+  window.__ctPreviewOriginalLocation = location.hostname;
+  try {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: new Proxy(location, {
+        get(target, prop) {
+          if (prop === 'hostname') return 'cartown.fbgamesweb.com';
+          const value = target[prop];
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
+      })
+    });
+  } catch (e) {}
+  window.chrome = (window.chrome && window.chrome.runtime && window.chrome.storage) ? window.chrome : {
+    runtime: {
+      getURL: function (p) { return p; },
+      sendMessage: function (msg, cb) {
+        if (msg && msg.type === 'status') {
+          cb && cb({ ok: true, status: {
+            running: true,
+            job: '2',
+            workerCount: 2,
+            activeJobs: 1,
+            coins: '$12,480',
+            baysDetailed: [
+              { bay: 1, state: 1, label: 'Working', job: 'Fuzzy Dice' },
+              { bay: 2, state: 0, label: 'Empty', job: null },
+              { bay: 3, state: 3, label: 'Finished' },
+              { bay: 4, state: 2, label: 'Busy' },
+              { bay: 5, state: 4, label: 'Expired' }
+            ],
+            ready: ['Car Wash'],
+            action: 'collected finished job on bay h=3',
+            last: Date.now() - 2400,
+            playerLevel: 35
+          }});
+        } else { cb && cb({ ok: true }); }
+      }
+    },
+    storage: {
+      local: {
+        get: function (keys, cb) { cb && cb({ workerCount: 2 }); },
+        set: function (value, cb) { cb && cb(); }
+      }
+    }
+  };
+</script>
+<script src="content.js"></script>
+</body>
+</html>
