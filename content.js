@@ -8,17 +8,31 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
   // Should never load on other origins (manifest restricts it), but belt & suspenders.
   console.debug('[Car Town Auto] Not on game domain, content script exiting.');
 } else {
-  // --- Trusted-click bridge (unchanged) ---
+  // --- Trusted-click bridge ---
+  // The background only attaches the debugger while the game tab is focused;
+  // a click requested while browsing elsewhere comes back deferred. Keep it
+  // pending and resend the moment the game tab is visible/focused again.
   let lastT = 0;
+  let ctPendingClick = null;
   function forward(d) {
     if (!d || !d.t || d.t <= lastT) return;
     lastT = d.t;
     try {
-      chrome.runtime.sendMessage({ type: 'trustedClick', x: d.x, y: d.y }, function () {
+      chrome.runtime.sendMessage({ type: 'trustedClick', x: d.x, y: d.y }, function (resp) {
         void chrome.runtime.lastError;
+        if (resp && !resp.ok && resp.skipped) ctPendingClick = { x: d.x, y: d.y };
       });
     } catch (e) {}
   }
+  function flushPendingClick() {
+    if (ctPendingClick && !document.hidden) {
+      const p = ctPendingClick;
+      ctPendingClick = null;
+      forward({ x: p.x, y: p.y, t: Date.now() });
+    }
+  }
+  document.addEventListener('visibilitychange', flushPendingClick);
+  window.addEventListener('focus', flushPendingClick);
   document.addEventListener('ctAutoClick', function (e) { forward(e.detail); });
   new MutationObserver(function (muts) {
     for (const m of muts) {
