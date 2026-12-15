@@ -12,7 +12,7 @@
 // Bay states: WorkBayFloorObj._stateType 0=empty, 1=Car Wash running,
 //             2=other long job, 3=ready to collect (coin icon),
 //             4=expired/spoiled job — click to collect, then bay is empty.
-window.__ctEngineVer = '3.8.3';
+window.__ctEngineVer = '3.10.0';
 window.__ctAutoStop = function () {
   if (window.__ctAutoTimer) clearInterval(window.__ctAutoTimer);
   window.__ctAutoTimer = null;
@@ -447,7 +447,8 @@ function raceStatusOf(S) {
     launch: S.launchDiag || null,
     cars: S.carsCache || null, // my cars' HP list from the picker popup (desc)
     carHp: (S.cfg && S.cfg.carHp != null) ? S.cfg.carHp : null,
-    maxHp: (S.cfg && S.cfg.maxHp != null) ? S.cfg.maxHp : null
+    maxHp: (S.cfg && S.cfg.maxHp != null) ? S.cfg.maxHp : null,
+    launchShiftOnly: !!S.launchShiftOnly
   };
 }
 window.__ctRaceStop = function () {
@@ -486,6 +487,7 @@ window.__ctRaceArm = function (cfg) {
       carHp: (cfg.carHp == null || cfg.carHp === '') ? null : parseInt(cfg.carHp, 10),
       maxHp: (cfg.maxHp == null || cfg.maxHp === '') ? null : parseInt(cfg.maxHp, 10)
     },
+    launchShiftOnly: !!cfg.launchShiftOnly, // "Race" button: launch+shift only, no car finding/results exit
     refs: null, lastFind: 0, waitedLogged: false,
     prevGear: null, prevNorm: null, armedGear: false, clicked: false, launched: false,
     gearStartNorm: null, launchDiag: null, lastStatus: 0, lastPractice: 0, log: [], errLogged: false,
@@ -513,6 +515,7 @@ window.__ctRaceArm = function (cfg) {
     const root = window.__ctPlayerState && window.__ctPlayerState.stage;
     if (!root) return null;
     const glob = function (o) { let x = 0, y = 0, p = o; for (let i = 0; i < 16 && p; i++) { x += p._x || 0; y += p._y || 0; p = p._parent; } return { x: x, y: y }; };
+    const vis = function (o) { let p = o; for (let i = 0; i < 16 && p; i++) { if (p._visible === false) return false; p = p._parent; } return true; };
     const refs = {};
     const fields = [];
     let gauge = null;
@@ -522,9 +525,11 @@ window.__ctRaceArm = function (cfg) {
       for (const o of q) {
         if (!o || seen.has(o)) continue; seen.add(o);
         const cn = (o.constructor && o.constructor.name) || '';
-        if (cn === 'ShiftControl' || cn === 'TownRacingShiftControl') { refs.sc = o; refs.scCn = cn; refs.lights = o._lights || refs.lights; }
+        // Visibility-filtered: hidden stale panels from earlier races must
+        // never win over the live one (last-in-BFS otherwise poisons refs).
+        if ((cn === 'ShiftControl' || cn === 'TownRacingShiftControl') && vis(o)) { refs.sc = o; refs.scCn = cn; refs.lights = o._lights || refs.lights; }
         if (cn === 'EnergyFuelHUDGauge') refs.fuel = o;
-        if (cn === 'ShiftGauge') {
+        if (cn === 'ShiftGauge' && vis(o)) {
           gauge = o;
           const sprs = (o._children || []).filter(function (c) { return (c.constructor && c.constructor.name) === 'Sprite'; });
           refs.needle = sprs.find(function (c) {
@@ -532,7 +537,7 @@ window.__ctRaceArm = function (cfg) {
           }) || sprs[0];
           refs.shape = (o._children || []).find(function (c) { return (c.constructor && c.constructor.name) === 'Shape'; });
         }
-        if (cn === 'DomDiagField') { const g = glob(o); fields.push({ o: o, x: g.x, y: g.y }); }
+        if (cn === 'DomDiagField' && vis(o)) { const g = glob(o); fields.push({ o: o, x: g.x, y: g.y }); }
         const ch = o._children || o.children;
         if (Array.isArray(ch)) n.push.apply(n, ch);
       }
@@ -1072,6 +1077,13 @@ window.__ctRaceArm = function (cfg) {
   const tick = function () {
     if (!S.on) return;
     try {
+      if (S.launchShiftOnly && S.refs && !visChain(S.refs.sc)) {
+        // Panel closed while armed (or reopened as a new instance): drop
+        // stale refs so findRefs re-detects the live panel.
+        S.refs = null; S.launched = false; S.phase = 'waitStart'; S.retries = 0;
+        S.prevGear = null; S.prevNorm = null; S.armedGear = false; S.clicked = false; S.blankSince = 0;
+        if (S.launchTimer) { clearTimeout(S.launchTimer); S.launchTimer = null; }
+      }
       if (!S.refs) {
         const now0 = Date.now();
         if (now0 - S.lastFind > 500) {
@@ -1080,7 +1092,7 @@ window.__ctRaceArm = function (cfg) {
           if (S.refs && !visChain(S.refs.sc)) S.refs = null; // stale hidden panel (e.g. in town) — ignore; starter clicks a parked car instead
           if (S.refs && !S.waitedLogged) { log('race panel found — tracking needle sprite'); S.waitedLogged = true; }
         }
-        if (!S.refs) { scanCarsAuto(now0); tryStartRace(now0); emitStatus(false); return; }
+        if (!S.refs) { scanCarsAuto(now0); if (!S.launchShiftOnly) tryStartRace(now0); emitStatus(false); return; }
       }
       const sc = S.refs.sc, lbl = S.refs.lbl, diag = S.refs.diag;
       const now = Date.now();
@@ -1120,6 +1132,7 @@ window.__ctRaceArm = function (cfg) {
         }
       }
       const g = sc._gear;
+      if (S.launchShiftOnly && !S.launched && g >= 1 && g <= 3) S.launched = true; // armed mid-race: already moving, don't fire a launch press
       if (g >= 1 && g <= 3) {
         if (S.prevGear !== g) {
           // Needle resets to ~0deg at every gear start and sweeps up from
@@ -1173,6 +1186,13 @@ window.__ctRaceArm = function (cfg) {
         S.lastOkTry = now;
         S.lastOkT = 0;
         S.finished = false;
+        if (S.launchShiftOnly) {
+          // Launch & shift only: done at gear 4 — stop without touching results.
+          S.finished = true;
+          log('DONE (launch & shift) — score ' + (S.refs && S.refs.score ? (S.refs.score._text || '') : '?'));
+          window.__ctRaceStop();
+          return;
+        }
         // Let the result tally settle before touching OK — clicking during
         // the tally can exit before the game registers the race.
         const townAtDone = !!(S.refs && S.refs.scCn === 'TownRacingShiftControl');
@@ -1221,8 +1241,138 @@ window.__ctRaceArm = function (cfg) {
     }
   };
   S.timer = setInterval(tick, 5);
-  log('race autoplay armed — tracking shift point live per gear/race');
+  log(S.launchShiftOnly ? 'launch & shift armed — waiting for race panel' : 'race autoplay armed — tracking shift point live per gear/race');
   emitStatus(true);
+};
+// --- Standalone car scan (overlay reload button next to the Car dropdown):
+// rebuilds my-cars list without arming a race. Learns my userID from an open
+// picker popup's HP set if not known yet (same match as the race picker);
+// otherwise filters UserCars by the cached userID. Emits {type:'cars'} so
+// the overlay dropdown refreshes (status display untouched).
+window.__ctScanCars = function () {
+  const emit = function (detail) { try { document.dispatchEvent(new CustomEvent('ctRaceEvent', { detail: detail })); } catch (e) {} };
+  const log = function (line) { emit({ type: 'log', line: line }); };
+  try {
+    const root = window.__ctPlayerState && window.__ctPlayerState.stage;
+    if (!root) { log('scan: no game stage found'); return false; }
+    const vis = function (o) { let p = o; for (let i = 0; i < 16 && p; i++) { if (p._visible === false) return false; p = p._parent; } return true; };
+    const collectUserCars = function () {
+      const out = []; const seen = new Set(); let q = [root]; let steps = 0;
+      while (q.length && steps < 400000 && out.length < 80) {
+        const n = [];
+        for (const o of q) {
+          if (!o || typeof o !== 'object' || seen.has(o)) continue; seen.add(o); steps++;
+          if ((o.constructor && o.constructor.name) === 'UserCar') out.push(o);
+          for (const k of Object.keys(o)) { const v = o[k]; if (Array.isArray(v) && v.length && typeof v[0] === 'object' && v[0] !== null) n.push.apply(n, v); }
+          const ch = o._children || o.children;
+          if (Array.isArray(ch)) n.push.apply(n, ch);
+        }
+        q = n;
+      }
+      return out;
+    };
+    if (window.__ctOwnUserID == null) {
+      // No cached userID: try to learn it from an open picker popup.
+      let popupHps = null;
+      const seen = new Set(); let q = [root];
+      while (q.length && !popupHps) {
+        const n = [];
+        for (const o of q) {
+          if (!o || seen.has(o)) continue; seen.add(o);
+          if ((o.constructor && o.constructor.name) === 'AbstractItemScroller' && vis(o)) {
+            let p = o, inPop = false;
+            for (let i = 0; i < 14 && p; i++) { if ((p.constructor && p.constructor.name) === 'TownRacingSelectCarPopup') { inPop = true; break; } p = p._parent; }
+            if (inPop) {
+              const hps = [];
+              for (const it of (o._items || [])) {
+                const s2 = new Set(); let q2 = [it]; let hp = null;
+                while (q2.length && hp == null) {
+                  const n2 = [];
+                  for (const oo of q2) {
+                    if (!oo || s2.has(oo)) continue; s2.add(oo);
+                    if ((oo.constructor && oo.constructor.name) === 'TextField') {
+                      const tx = String(oo._text || oo.text || '').trim();
+                      if (/^\d+$/.test(tx)) hp = parseInt(tx, 10);
+                    }
+                    const ch2 = oo._children || oo.children;
+                    if (Array.isArray(ch2)) n2.push.apply(n2, ch2);
+                  }
+                  q2 = n2;
+                }
+                if (hp != null) hps.push(hp);
+              }
+              if (hps.length) popupHps = hps;
+            }
+          }
+          const ch = o._children || o.children;
+          if (Array.isArray(ch)) n.push.apply(n, ch);
+        }
+        q = n;
+        if (seen.size > 160000) break;
+      }
+      if (popupHps) {
+        const want = popupHps.slice().sort(function (a, b) { return b - a; }).join(',');
+        const byUser = {};
+        for (const c of collectUserCars()) {
+          const uid = String(c.userID != null ? c.userID : '');
+          if (!uid || uid === '0' || typeof c._hp !== 'number' || c.placeholderCar === true) continue;
+          (byUser[uid] = byUser[uid] || []).push(c._hp);
+        }
+        for (const uid of Object.keys(byUser)) {
+          if (byUser[uid].sort(function (a, b) { return b - a; }).join(',') === want) { window.__ctOwnUserID = uid; break; }
+        }
+      }
+    }
+    const uid = window.__ctOwnUserID;
+    if (uid == null) {
+      log('scan: my cars not learned yet — open the car picker once (click a parked car) or run Find Race once, then scan again');
+      return false;
+    }
+    const byHp = {};
+    for (const c of collectUserCars()) {
+      if (String(c.userID) === String(uid) && typeof c._hp === 'number' && c.placeholderCar !== true && c._hideFromStorage !== true) {
+        if (!byHp[c._hp]) byHp[c._hp] = { hp: c._hp, carID: (typeof c._carID === 'number' ? c._carID : null), name: null };
+      }
+    }
+    const entries = Object.keys(byHp).map(function (k) { return byHp[k]; }).sort(function (a, b) { return b.hp - a.hp; });
+    if (!entries.length) { log('scan: no cars found for my account'); return false; }
+    // Resolve display names from the Car catalog (cached on window).
+    try {
+      const cache = window.__ctCarNames || (window.__ctCarNames = {});
+      const missing = entries.filter(function (e) { return e.carID != null && !e.name && !cache[e.carID]; }).map(function (e) { return e.carID; });
+      for (const e of entries) if (e.carID != null && cache[e.carID]) e.name = cache[e.carID];
+      if (missing.length) {
+        const want = new Set(missing);
+        const seen = new Set(); let q = [root]; let steps = 0;
+        while (q.length && steps < 600000 && want.size) {
+          const n = [];
+          for (const o of q) {
+            if (!o || typeof o !== 'object' || seen.has(o)) continue; seen.add(o); steps++;
+            if ((o.constructor && o.constructor.name) === 'Car') {
+              const id = o.carID != null ? o.carID : (o._carID != null ? o._carID : o._id);
+              if (want.has(id)) {
+                const nm = [o.modelYear != null ? o.modelYear : '', o.make || '', o.modelPlainText || o.modelFacebookText || ''].join(' ').replace(/\s+/g, ' ').trim();
+                if (nm) { cache[id] = nm; want.delete(id); }
+              }
+            }
+            for (const k of Object.keys(o)) {
+              const v = o[k];
+              if (Array.isArray(v)) { for (const el of v) if (el && typeof el === 'object') n.push(el); }
+              else if (v && typeof v === 'object') n.push(v);
+            }
+          }
+          q = n;
+        }
+        for (const e of entries) if (e.carID != null && cache[e.carID]) e.name = cache[e.carID];
+      }
+    } catch (e) {}
+    emit({ type: 'cars', cars: entries });
+    log('scan: my cars — ' + entries.map(function (e) { return (e.name ? e.name + ' ' : '') + e.hp + 'hp'; }).join(', '));
+    return true;
+  } catch (err) {
+    log('scan error: ' + String((err && err.message) || err));
+    return false;
+  }
 };
 if (!window.__ctRaceCmdBound) {
   window.__ctRaceCmdBound = true;
@@ -1232,6 +1382,7 @@ if (!window.__ctRaceCmdBound) {
       if (d.type === 'arm') window.__ctRaceArm(d.cfg || {});
       else if (d.type === 'stop') window.__ctRaceStop();
       else if (d.type === 'cfg') window.__ctRaceCfg(d.cfg || {});
+      else if (d.type === 'scanCars') window.__ctScanCars();
     } catch (err) {}
   });
 }

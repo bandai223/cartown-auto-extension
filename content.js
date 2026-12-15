@@ -99,7 +99,9 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       coins: ctIco('<circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/>'),
       circleCheck: ctIco('<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>'),
       circleX: ctIco('<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>'),
-      circleHelp: ctIco('<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>')
+      circleHelp: ctIco('<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'),
+      chevronDown: ctIco('<path d="m6 9 6 6 6-6"/>'),
+      chevronRight: ctIco('<path d="m9 18 6-6-6-6"/>')
     };
     const ctEsc = function (s) {
       return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -159,10 +161,13 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
           <option value="unlock">Unlock level (lowest first)</option>
           <option value="az">Name A–Z</option>
         </select>
-        <label for="ct-job" data-slot="field-label" style="display:block; font-size:12px; font-weight:500; color:var(--foreground); margin-bottom:4px;">Job:</label>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+          <label for="ct-job" data-slot="field-label" style="font-size:12px; font-weight:500; color:var(--foreground); flex:1;">Job:</label>
+          <button id="ct-jobinfo-toggle" title="Hide job info" style="background:transparent; border:none; color:var(--muted-foreground); cursor:pointer; padding:4px; line-height:1; flex-shrink:0;">${ICO.chevronDown}</button>
+        </div>
         <select id="ct-job" style="width:100%; min-width:0; box-sizing:border-box; padding:8px; margin-bottom:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;"></select>
         <div id="ct-jobinfo" style="padding:8px; background:var(--background); border-radius:var(--radius-md); font-size:12px; color:var(--foreground); white-space:pre-line; margin-bottom:8px;">Select a job…</div>
-        <div style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:500; color:var(--foreground); margin-bottom:4px;">Work bays: <button id="ct-bays-reload" title="Reload work bay status" style="background:var(--secondary); border:none; border-radius:var(--radius-md); color:var(--secondary-foreground); cursor:pointer; font-size:12px; line-height:1; padding:4px 8px;">${ICO.rotateCw}</button></div>
+        <div style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:500; color:var(--foreground); margin-bottom:4px;">Work bays: <button id="ct-bays-reload" title="Reload work bay status" style="background:var(--secondary); border:none; border-radius:var(--radius-md); color:var(--secondary-foreground); cursor:pointer; font-size:12px; line-height:1; padding:4px 8px;">${ICO.rotateCw}</button><button id="ct-bays-toggle" title="Hide work bays" style="background:transparent; border:none; color:var(--muted-foreground); cursor:pointer; padding:4px; line-height:1; flex-shrink:0; margin-left:auto;">${ICO.chevronDown}</button></div>
         <div id="ct-bays" style="padding:8px; background:var(--background); border-radius:var(--radius-md); font-size:12px; color:var(--foreground); white-space:pre-line; margin-bottom:8px;">Auto-scanning work bays…</div>
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
           <label for="ct-workers" data-slot="field-label" style="font-size:12px; font-weight:500; color:var(--foreground);">Available workers:</label>
@@ -182,6 +187,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
           <select id="ct-race-car" style="flex:1 1 0; min-width:0; max-width:100%; box-sizing:border-box; padding:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
             <option value="">Auto — strongest car</option>
           </select>
+          <button id="ct-race-scan" title="Scan my cars" style="background:var(--secondary); border:none; border-radius:var(--radius-md); color:var(--secondary-foreground); cursor:pointer; font-size:12px; line-height:1; padding:8px 10px; height:36px; flex-shrink:0;">${ICO.rotateCw}</button>
         </div>
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; min-width:0;">
           <label for="ct-race-maxhp" data-slot="field-label" style="font-size:12px; font-weight:500; color:var(--foreground); flex-shrink:0;">Rival HP limit</label>
@@ -196,7 +202,10 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
           <span style="font-size:12px; color:var(--muted-foreground);">1 = once</span>
         </div>
         <div style="display:flex; gap:8px; margin-bottom:8px;">
-          <button id="ct-race-btn" style="flex:1; padding:8px 12px; background:var(--primary); border:none; border-radius:var(--radius-md); color:var(--primary-foreground); cursor:pointer; font-size:12px; font-weight:500;">${ICO.playL}Race</button>
+          <button id="ct-race-btn" style="flex:1; padding:8px 12px; background:var(--primary); border:none; border-radius:var(--radius-md); color:var(--primary-foreground); cursor:pointer; font-size:12px; font-weight:500;">${ICO.playL}Find Race</button>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:8px;">
+          <button id="ct-launch-btn" style="flex:1; padding:8px 12px; background:var(--primary); border:none; border-radius:var(--radius-md); color:var(--primary-foreground); cursor:pointer; font-size:12px; font-weight:500;">${ICO.playL}Race</button>
         </div>
         <div id="ct-race-status" style="padding:8px; background:var(--background); border-radius:var(--radius-md); font-size:12px; color:var(--foreground); white-space:pre-line; margin-bottom:8px;"></div>
         <div style="position:relative; margin-top:8px;">
@@ -219,15 +228,15 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         "#ct-auto-overlay * { text-align: left; }\n" +
         "#ct-auto-overlay label, #ct-auto-overlay h2, #ct-auto-overlay h3 { line-height: 1; }\n" +
         "#ct-auto-overlay button { font-weight: 500; line-height: 1.5; display: flex; align-items: center; justify-content: center; gap: 8px; }\n" +
-        "#ct-startstop, #ct-race-btn { height: 36px; }\n" +
+        "#ct-startstop, #ct-race-btn, #ct-launch-btn { height: 36px; }\n" +
         "#ct-auto-overlay select, #ct-auto-overlay input, #ct-auto-overlay pre { font-weight: 400; line-height: 1.5; }\n" +
         "#ct-auto-overlay select, #ct-auto-overlay input { height: 36px; }\n" +
         "#ct-auto-overlay button:focus-visible, #ct-auto-overlay select:focus-visible, #ct-auto-overlay input:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 45%, transparent); border-color: var(--ring); }\n" +
         "#ct-auto-overlay button { transition: background-color .15s ease, opacity .15s ease, filter .15s ease, color .15s ease; }\n" +
         "#ct-auto-overlay button:hover { opacity: .9; }\n" +
         "#ct-auto-overlay button:active { filter: brightness(0.97); }\n" +
-        "#ct-auto-hide, #ct-auto-close { border-radius: var(--radius-md); }\n" +
-        "#ct-auto-hide:hover, #ct-auto-close:hover, #ct-bays-reload:hover { background: var(--accent) !important; color: var(--accent-foreground) !important; }\n" +
+        "#ct-auto-hide, #ct-auto-close, #ct-jobinfo-toggle, #ct-bays-toggle { border-radius: var(--radius-md); }\n" +
+        "#ct-auto-hide:hover, #ct-auto-close:hover, #ct-bays-reload:hover, #ct-race-scan:hover, #ct-jobinfo-toggle:hover, #ct-bays-toggle:hover { background: var(--accent) !important; color: var(--accent-foreground) !important; }\n" +
         "#ct-auto-overlay select { appearance: none; -webkit-appearance: none; padding-right: 30px !important; background-image: url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>\") !important; background-repeat: no-repeat !important; background-position: right 8px center !important; background-size: 14px !important; }\n" +
         "#ct-jobinfo, #ct-bays, #ct-race-status, #ct-log { border: 1px solid var(--border); }\n" +
         "#ct-race-status:empty { display: none; }\n" +
@@ -414,11 +423,13 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
 
     // --- Race autoplay (engine tracks the shift point live per gear in MAIN world) ---
     const raceBtn = host.querySelector('#ct-race-btn');
+    const launchBtn = host.querySelector('#ct-launch-btn');
     const raceCarEl = host.querySelector('#ct-race-car');
     const raceMaxEl = host.querySelector('#ct-race-maxhp');
     const raceRepeatEl = host.querySelector('#ct-race-repeat');
     const raceStatusEl = host.querySelector('#ct-race-status');
     let raceOn = false;
+    let launchOn = false; // "Race" button: launch + shift only (panel already open)
     let raceHeard = false;
     // Repeat-races session: after each finished race the overlay re-arms
     // until raceRepeatDone reaches raceRepeatTotal. raceRepeatToken is
@@ -495,39 +506,75 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       raceRepeatToken++;
       if (raceRepeatTimer) { clearTimeout(raceRepeatTimer); raceRepeatTimer = null; }
       raceOn = false;
-      raceBtn.innerHTML = ICO.playL + 'Race';
+      raceBtn.innerHTML = ICO.playL + 'Find Race';
       raceBtn.style.background = 'var(--primary)'; raceBtn.style.color = 'var(--primary-foreground)';
       if (statusText) raceStatusEl.textContent = statusText;
     }
     function startRaceOnce() {
       const cfg = raceCfg();
       raceOn = true;
-      raceBtn.innerHTML = ICO.squareL + 'Stop race';
+      raceBtn.innerHTML = ICO.squareL + 'Stop find race';
       raceBtn.style.background = 'var(--destructive)'; raceBtn.style.color = '#fff';
       raceCmd('raceArm', cfg);
       raceStatusEl.textContent = raceRepeatTotal > 1
         ? 'Race ' + (raceRepeatDone + 1) + '/' + raceRepeatTotal + ' — arming…'
         : 'Arming… (open the Practice race if needed)';
       raceHeard = false;
-      setTimeout(function () { if (raceOn && !raceHeard) log('No engine reply yet — reload the extension + game tab, open the Practice race, then Race.'); }, 4000);
+      setTimeout(function () { if (raceOn && !raceHeard) log('No engine reply yet — reload the extension + game tab, then try Find Race again.'); }, 4000);
+    }
+    // --- "Race" button: launch + gear shifts only (practice panel open) ---
+    function launchStopSession(statusText) {
+      launchOn = false;
+      launchBtn.innerHTML = ICO.playL + 'Race';
+      launchBtn.style.background = 'var(--primary)'; launchBtn.style.color = 'var(--primary-foreground)';
+      if (statusText) raceStatusEl.textContent = statusText;
+    }
+    function startLaunchOnce() {
+      const cfg = raceCfg();
+      cfg.launchShiftOnly = true; // engine skips car finding/picking + results exit
+      launchOn = true;
+      launchBtn.innerHTML = ICO.squareL + 'Stop race';
+      launchBtn.style.background = 'var(--destructive)'; launchBtn.style.color = '#fff';
+      raceCmd('raceArm', cfg);
+      raceStatusEl.textContent = 'Race armed — launch & shift only (open the Practice race panel)';
+      raceHeard = false;
+      setTimeout(function () { if (launchOn && !raceHeard) log('No engine reply yet — open the Practice race panel, then press Race.'); }, 4000);
     }
     raceBtn.addEventListener('click', function () {
       if (raceOn || raceRepeatTimer) {
         raceCmd('raceStop');
-        raceStopSession('Race autoplay stopped');
-        log('Race autoplay stopped');
+        raceStopSession('Find race stopped');
+        log('Find race stopped');
       } else {
+        if (launchOn) launchStopSession(''); // engine arm below replaces launch state
         raceRepeatToken++;
         raceRepeatTotal = raceRepeatCount();
         raceRepeatDone = 0;
         startRaceOnce();
-        log('Race autoplay armed (tracking shift point live per gear)' + (raceRepeatTotal > 1 ? ' — repeat x' + raceRepeatTotal : ''));
+        log('Find race armed — finds opponent, picks car, launch+shift (live per gear)' + (raceRepeatTotal > 1 ? ' — repeat x' + raceRepeatTotal : ''));
       }
+    });
+    launchBtn.addEventListener('click', function () {
+      if (launchOn) {
+        raceCmd('raceStop');
+        launchStopSession('Race stopped');
+        log('Race (launch & shift) stopped');
+      } else {
+        if (raceOn || raceRepeatTimer) raceStopSession(''); // engine arm below replaces find state
+        startLaunchOnce();
+        log('Race armed — launch & shift only (no car finding)');
+      }
+    });
+    // Scan my cars into the dropdown without arming a race.
+    host.querySelector('#ct-race-scan').addEventListener('click', function () {
+      raceCmd('raceScanCars');
+      log('Scanning my cars…');
     });
     document.addEventListener('ctRaceEvent', function (e) {
       const d = e.detail || {};
       raceHeard = true;
       if (d.type === 'log') { log('' + d.line); return; }
+      if (d.type === 'cars' && d.cars) { populateRaceCars(d.cars); return; } // standalone scan button
       if (d.type === 'status' && d.status) {
         const s = d.status;
         if (s.cars && s.cars.length) populateRaceCars(s.cars);
@@ -556,6 +603,11 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
             raceStopSession('');
             log(s.phase === 'cancelled' ? 'Race cancelled — repeat stopped' : 'Race stopped');
           }
+        }
+        if (!s.on && launchOn) {
+          // Launch & shift finished (gear 4 reached) or stopped — no repeat logic.
+          launchStopSession('');
+          log(s.finished ? 'Race finished (launch & shift)' : 'Race stopped');
         }
         if (raceStatusEl && !raceRepeatTimer) {
           raceStatusEl.textContent =
@@ -610,6 +662,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       try { chrome.runtime.sendMessage({ type: 'stopRun' }, function () { void chrome.runtime.lastError; }); } catch (e) {}
       try { raceCmd('raceStop'); } catch (e) {}
       raceStopSession('Race autoplay stopped (emergency)');
+      launchStopSession('Race stopped (emergency)');
       log('Stopped (emergency)');
       refreshStatus();
     }
@@ -618,6 +671,26 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     // Status polling (auto-scans at overlay start, on Start/Stop, then every 4s)
     let statusTimer = null;
     host.querySelector('#ct-bays-reload').addEventListener('click', refreshStatus);
+    // Collapsible Job-info / Work-bays boxes (chevron toggles, state saved).
+    function wireCollapsible(btnSel, boxEl, storeKey, labelName) {
+      const btn = host.querySelector(btnSel);
+      if (!btn || !boxEl) return;
+      let collapsed = false;
+      try { collapsed = localStorage.getItem(storeKey) === '1'; } catch (e) {}
+      const apply = function () {
+        boxEl.style.display = collapsed ? 'none' : '';
+        btn.innerHTML = collapsed ? ICO.chevronRight : ICO.chevronDown;
+        btn.title = (collapsed ? 'Show ' : 'Hide ') + labelName;
+      };
+      apply();
+      btn.addEventListener('click', function () {
+        collapsed = !collapsed;
+        apply();
+        try { localStorage.setItem(storeKey, collapsed ? '1' : '0'); } catch (e) {}
+      });
+    }
+    wireCollapsible('#ct-jobinfo-toggle', host.querySelector('#ct-jobinfo'), 'ctJobInfoCollapsed', 'job info');
+    wireCollapsible('#ct-bays-toggle', host.querySelector('#ct-bays'), 'ctBaysCollapsed', 'work bays');
     function refreshStatus() {
       try {
         chrome.runtime.sendMessage({ type: 'status' }, function (res) {

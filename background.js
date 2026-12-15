@@ -6,7 +6,7 @@
 async function ensureEngine(tabId) {
   const has = await chrome.scripting.executeScript({
     target: { tabId: tabId },
-    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && window.__ctEngineVer === '3.8.3'; },
+    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && typeof window.__ctScanCars === 'function' && window.__ctEngineVer === '3.10.0'; },
     world: 'MAIN'
   });
   if (!has || !has[0] || !has[0].result) {
@@ -109,7 +109,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
         });
         ctUpdateBadge(lastBadgeState ? Object.assign({}, lastBadgeState, { running: false }) : { running: false });
         sendResponse({ ok: true });
-      } else if (msg.type === 'raceArm' || msg.type === 'raceStop' || msg.type === 'raceCfg') {
+      } else if (msg.type === 'raceArm' || msg.type === 'raceStop' || msg.type === 'raceCfg' || msg.type === 'raceScanCars') {
         const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
         const tabId = msg.tabId || senderTabId || (tabs[0] && tabs[0].id);
         if (!tabId) { sendResponse({ ok: false, error: 'no tab' }); return; }
@@ -125,6 +125,13 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
           await chrome.scripting.executeScript({
             target: { tabId: tabId },
             func: function () { if (window.__ctRaceStop) window.__ctRaceStop(); },
+            world: 'MAIN'
+          });
+        } else if (msg.type === 'raceScanCars') {
+          await ensureEngine(tabId);
+          await chrome.scripting.executeScript({
+            target: { tabId: tabId },
+            func: function () { if (window.__ctScanCars) window.__ctScanCars(); },
             world: 'MAIN'
           });
         } else {
