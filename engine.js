@@ -12,7 +12,7 @@
 // Bay states: WorkBayFloorObj._stateType 0=empty, 1=Car Wash running,
 //             2=other long job, 3=ready to collect (coin icon),
 //             4=expired/spoiled job — click to collect, then bay is empty.
-window.__ctEngineVer = '3.10.0';
+window.__ctEngineVer = '3.10.1';
 window.__ctAutoStop = function () {
   if (window.__ctAutoTimer) clearInterval(window.__ctAutoTimer);
   window.__ctAutoTimer = null;
@@ -44,7 +44,7 @@ window.__ctAutoRun = function (job, workerCount, intervalMs) {
       st.action += ' [trusted click bridged to extension]';
     }
   };
-  window.__ctAutoTimer = setInterval(doTick, intervalMs || 8000);
+  window.__ctAutoTimer = setInterval(doTick, intervalMs || 3000);
   // Tick immediately when the game tab becomes visible again, so a deferred
   // Start click isn't stuck waiting up to a full interval.
   if (window.__ctAutoVisHandler) document.removeEventListener('visibilitychange', window.__ctAutoVisHandler);
@@ -230,7 +230,7 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
   //    too long): click to collect via bay dispatch (verified works, even with
   //    menu open). Collecting an expired job frees the bay (it becomes empty).
   //    Stability delay: click only after the same bay has stayed in state 3/4
-  //    for >=5s across automation ticks (one 8s tick). Clicking the instant the
+  //    for >=2.5s across automation ticks (one 3s tick). Clicking the instant the
   //    state flips sometimes opens the Service Menu instead of collecting.
   const readyBay = bays.find(function (b) { return b.state === 3; });
   const expiredBay = bays.find(function (b) { return b.state === 4; });
@@ -241,7 +241,7 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
     Object.keys(collectSince).forEach(function (k) { if (k !== cKey) delete collectSince[k]; });
     const nowC = Date.now();
     if (!collectSince[cKey]) collectSince[cKey] = nowC;
-    if (nowC - collectSince[cKey] < 5000) {
+    if (nowC - collectSince[cKey] < 2500) {
       status.action = (collectBay.state === 4 ? 'expired' : 'finished') + ' job on bay h=' + collectBay.h + ' — waiting briefly before collecting (avoid opening menu early)';
       return status;
     }

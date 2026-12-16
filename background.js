@@ -6,7 +6,7 @@
 async function ensureEngine(tabId) {
   const has = await chrome.scripting.executeScript({
     target: { tabId: tabId },
-    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && typeof window.__ctScanCars === 'function' && window.__ctEngineVer === '3.10.0'; },
+    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && typeof window.__ctScanCars === 'function' && window.__ctEngineVer === '3.10.1'; },
     world: 'MAIN'
   });
   if (!has || !has[0] || !has[0].result) {
@@ -92,7 +92,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
         await ensureEngine(tabId);
         await chrome.scripting.executeScript({
           target: { tabId: tabId },
-          func: function (j, w) { return window.__ctAutoRun(j, w, 8000); },
+          func: function (j, w) { return window.__ctAutoRun(j, w, 3000); },
           args: [msg.job || 'carwash', msg.workerCount || 0],
           world: 'MAIN'
         });
