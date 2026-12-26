@@ -6,7 +6,7 @@
 async function ensureEngine(tabId) {
   const has = await chrome.scripting.executeScript({
     target: { tabId: tabId },
-    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && typeof window.__ctScanCars === 'function' && window.__ctEngineVer === '3.10.1'; },
+    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && typeof window.__ctScanCars === 'function' && window.__ctEngineVer === '3.11.0'; },
     world: 'MAIN'
   });
   if (!has || !has[0] || !has[0].result) {
@@ -65,11 +65,19 @@ async function trustedClick(tabId, x, y) {
       // Edge's "started debugging this browser" banner shows on every tab
       // while attached — it clears right after we detach below.
       try { await chrome.debugger.sendCommand(target, 'Emulation.setFocusEmulationEnabled', { enabled: true }); } catch (e) {}
+      // Human-like: jitter the pixel ±2px, move the mouse there first, and
+      // hold the button a random 40–140ms instead of an instant press/release.
+      const jx = x + Math.round(Math.random() * 5) - 2;
+      const jy = y + Math.round(Math.random() * 5) - 2;
       await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
-        type: 'mousePressed', x: x, y: y, button: 'left', buttons: 1, clickCount: 1
+        type: 'mouseMoved', x: jx, y: jy, button: 'none', buttons: 0
       });
       await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
-        type: 'mouseReleased', x: x, y: y, button: 'left', buttons: 0, clickCount: 1
+        type: 'mousePressed', x: jx, y: jy, button: 'left', buttons: 1, clickCount: 1
+      });
+      await new Promise(function (r) { setTimeout(r, 40 + Math.floor(Math.random() * 100)); });
+      await chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent', {
+        type: 'mouseReleased', x: jx, y: jy, button: 'left', buttons: 0, clickCount: 1
       });
     } finally {
       try { await chrome.debugger.detach(target); } catch (e) {}
@@ -92,11 +100,18 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
         await ensureEngine(tabId);
         await chrome.scripting.executeScript({
           target: { tabId: tabId },
-          func: function (j, w) { return window.__ctAutoRun(j, w, 3000); },
-          args: [msg.job || 'carwash', msg.workerCount || 0],
+          func: function (j, w, ms, maxMs) { return window.__ctAutoRun(j, w, ms, maxMs); },
+          args: [msg.job || 'carwash', msg.workerCount || 0, msg.intervalMs || 8000, msg.maxIntervalMs || msg.intervalMs || 8000],
           world: 'MAIN'
         });
         ctUpdateBadge({ running: true, sessionKnown: false, coinsDelta: 0 });
+        sendResponse({ ok: true });
+      } else if (msg.type === 'jobInterval' && senderTabId) {
+        await chrome.scripting.executeScript({
+          target: { tabId: senderTabId }, world: 'MAIN',
+          func: function (ms, maxMs) { if (window.__ctAutoTimer) window.__ctSetJobInterval(ms, maxMs); },
+          args: [msg.intervalMs, msg.maxIntervalMs]
+        });
         sendResponse({ ok: true });
       } else if (msg.type === 'stopRun') {
         const tabs = await chrome.tabs.query({ active: true, currentWindow: true });

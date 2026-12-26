@@ -176,6 +176,14 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
                    border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
           <span style="font-size:12px; color:var(--muted-foreground);">0=unlimited</span>
         </div>
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+          <label for="ct-job-interval-min" style="font-weight:500;">Job interval (s):</label>
+          <input type="number" id="ct-job-interval-min" min="1" max="600" value="8" title="Minimum seconds between job ticks"
+            style="width:60px; box-sizing:border-box; padding:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
+          <span style="font-size:12px; color:var(--muted-foreground);">–</span>
+          <input type="number" id="ct-job-interval-max" min="1" max="600" value="15" title="Maximum seconds between job ticks"
+            style="width:60px; box-sizing:border-box; padding:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
+        </div>
         <div id="ct-auto-status" style="font-size:12px; color:var(--foreground); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:8px;">Stopped</div>
         <div style="display:flex; gap:8px; margin-bottom:8px;">
           <button id="ct-startstop" style="flex:1; padding:8px 12px; background:var(--primary); border:none; border-radius:var(--radius-md); color:var(--primary-foreground); cursor:pointer; font-size:12px; font-weight:500;">${ICO.playL}Start</button>
@@ -258,6 +266,34 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     // and on Start; restored instantly from localStorage on tab reload,
     // then synced from chrome.storage.
     const workersEl = host.querySelector('#ct-workers');
+    const intervalMinEl = host.querySelector('#ct-job-interval-min');
+    const intervalMaxEl = host.querySelector('#ct-job-interval-max');
+    const ctIntervalMs = function () {
+      let mn = parseInt(intervalMinEl.value, 10) || 8;
+      let mx = parseInt(intervalMaxEl.value, 10) || mn;
+      if (mn > mx) { const t = mn; mn = mx; mx = t; }
+      return { min: Math.max(1, mn) * 1000, max: Math.max(1, mx) * 1000 };
+    };
+    try {
+      intervalMinEl.value = localStorage.getItem('ctJobIntervalMin') || '8';
+      intervalMaxEl.value = localStorage.getItem('ctJobIntervalMax') || '15';
+      // Migrate the old single-value ctJobInterval setting to the new min/max pair.
+      const oldIv = localStorage.getItem('ctJobInterval');
+      if (oldIv && !localStorage.getItem('ctJobIntervalMin')) {
+        const s = String(Math.round(Number(oldIv) / 1000) || 8);
+        intervalMinEl.value = s; intervalMaxEl.value = s;
+      }
+    } catch (e) {}
+    const applyInterval = async function () {
+      const iv = ctIntervalMs();
+      try { localStorage.setItem('ctJobIntervalMin', String(iv.min / 1000)); localStorage.setItem('ctJobIntervalMax', String(iv.max / 1000)); } catch (e) {}
+      try {
+        const res = await chrome.runtime.sendMessage({ type: 'jobInterval', intervalMs: iv.min, maxIntervalMs: iv.max });
+        if (!res || !res.ok) log('Restart jobs to apply the interval.');
+      } catch (e) { log('Reload the game tab to apply the interval.'); }
+    };
+    intervalMinEl.addEventListener('change', applyInterval);
+    intervalMaxEl.addEventListener('change', applyInterval);
     const saveWorkers = function () {
       const v = Math.max(0, parseInt(workersEl.value, 10) || 0);
       try { localStorage.setItem('ctWorkers', String(v)); } catch (e) {}
@@ -482,10 +518,13 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     }
     try {
       const rcfg = JSON.parse(localStorage.getItem('ctRaceCfg2') || '{}');
-      if (rcfg.carHp != null) raceCarEl.value = String(rcfg.carHp);
       raceMaxEl.value = '0'; // rival HP limit auto-resets to 0 (= any opponent) on refresh
       const savedCars = JSON.parse(localStorage.getItem('ctRaceCars') || '[]');
       if (savedCars.length) populateRaceCars(savedCars);
+      if (rcfg.carHp != null) {
+        raceCarEl.value = String(rcfg.carHp);
+        if (!raceCarEl.value) raceCarEl.value = '';
+      }
     } catch (e) {}
     function raceCfg() {
       const mv = parseInt(raceMaxEl.value, 10);
@@ -645,7 +684,8 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       const selJob = ctJobById(job);
       log('Starting: ' + (selJob ? selJob[1] + ' (id ' + job + ')' : job) + ' (workers=' + workers + ')');
       try {
-        await chrome.runtime.sendMessage({ type: 'run', job: job, workerCount: workers });
+        const iv = ctIntervalMs();
+        await chrome.runtime.sendMessage({ type: 'run', job: job, workerCount: workers, intervalMs: iv.min, maxIntervalMs: iv.max });
         setRunBtn(true);
         log('Start message sent');
         refreshStatus(); // auto-scan work bays right away (engine ticks immediately at start)

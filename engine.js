@@ -12,10 +12,11 @@
 // Bay states: WorkBayFloorObj._stateType 0=empty, 1=Car Wash running,
 //             2=other long job, 3=ready to collect (coin icon),
 //             4=expired/spoiled job — click to collect, then bay is empty.
-window.__ctEngineVer = '3.10.1';
+window.__ctEngineVer = '3.12.0';
 window.__ctAutoStop = function () {
   if (window.__ctAutoTimer) clearInterval(window.__ctAutoTimer);
   window.__ctAutoTimer = null;
+  window.__ctSetJobInterval = null;
   if (window.__ctAutoVisHandler) {
     document.removeEventListener('visibilitychange', window.__ctAutoVisHandler);
     window.__ctAutoVisHandler = null;
@@ -26,7 +27,7 @@ window.__ctAutoStop = function () {
 
 // Page-side loop (MAIN world): survives extension reloads/orphaned content scripts.
 // Trusted-click requests are bridged to the content script via a DOM event + dataset.
-window.__ctAutoRun = function (job, workerCount, intervalMs) {
+window.__ctAutoRun = function (job, workerCount, intervalMs, maxIntervalMs) {
   if (window.__ctAutoTimer) clearInterval(window.__ctAutoTimer);
   window.__ctCollectSince = {};
   // Session tally for the toolbar badge: money/XP added by auto jobs since
@@ -44,7 +45,18 @@ window.__ctAutoRun = function (job, workerCount, intervalMs) {
       st.action += ' [trusted click bridged to extension]';
     }
   };
-  window.__ctAutoTimer = setInterval(doTick, intervalMs || 3000);
+  // Randomized tick delay: each tick waits a random time between min and max.
+  window.__ctSetJobInterval = function (ms, maxMs) {
+    if (window.__ctAutoTimer) { clearTimeout(window.__ctAutoTimer); clearInterval(window.__ctAutoTimer); }
+    const lo = Math.max(500, Number(ms) || 8000);
+    const hi = Math.max(lo, Number(maxMs) || lo);
+    const schedule = function () {
+      const delay = lo + Math.floor(Math.random() * (hi - lo + 1));
+      window.__ctAutoTimer = setTimeout(function () { doTick(); schedule(); }, delay);
+    };
+    schedule();
+  };
+  window.__ctSetJobInterval(intervalMs, maxIntervalMs);
   // Tick immediately when the game tab becomes visible again, so a deferred
   // Start click isn't stuck waiting up to a full interval.
   if (window.__ctAutoVisHandler) document.removeEventListener('visibilitychange', window.__ctAutoVisHandler);
@@ -230,7 +242,7 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
   //    too long): click to collect via bay dispatch (verified works, even with
   //    menu open). Collecting an expired job frees the bay (it becomes empty).
   //    Stability delay: click only after the same bay has stayed in state 3/4
-  //    for >=2.5s across automation ticks (one 3s tick). Clicking the instant the
+  //    for >=5s across automation ticks (one 8s tick). Clicking the instant the
   //    state flips sometimes opens the Service Menu instead of collecting.
   const readyBay = bays.find(function (b) { return b.state === 3; });
   const expiredBay = bays.find(function (b) { return b.state === 4; });
@@ -241,7 +253,7 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
     Object.keys(collectSince).forEach(function (k) { if (k !== cKey) delete collectSince[k]; });
     const nowC = Date.now();
     if (!collectSince[cKey]) collectSince[cKey] = nowC;
-    if (nowC - collectSince[cKey] < 2500) {
+    if (nowC - collectSince[cKey] < 5000) {
       status.action = (collectBay.state === 4 ? 'expired' : 'finished') + ' job on bay h=' + collectBay.h + ' — waiting briefly before collecting (avoid opening menu early)';
       return status;
     }
@@ -1271,9 +1283,8 @@ window.__ctScanCars = function () {
       }
       return out;
     };
-    if (window.__ctOwnUserID == null) {
-      // No cached userID: try to learn it from an open picker popup.
-      let popupHps = null;
+    let popupHps = null;
+    {
       const seen = new Set(); let q = [root];
       while (q.length && !popupHps) {
         const n = [];
@@ -1310,7 +1321,7 @@ window.__ctScanCars = function () {
         q = n;
         if (seen.size > 160000) break;
       }
-      if (popupHps) {
+      if (popupHps && window.__ctOwnUserID == null) {
         const want = popupHps.slice().sort(function (a, b) { return b - a; }).join(',');
         const byUser = {};
         for (const c of collectUserCars()) {
@@ -1324,14 +1335,16 @@ window.__ctScanCars = function () {
       }
     }
     const uid = window.__ctOwnUserID;
-    if (uid == null) {
+    if (uid == null && !popupHps) {
       log('scan: my cars not learned yet — open the car picker once (click a parked car) or run Find Race once, then scan again');
       return false;
     }
     const byHp = {};
-    for (const c of collectUserCars()) {
+    for (const hp of popupHps || []) byHp[hp] = { hp, carID: null, name: null };
+    for (const c of uid == null ? [] : collectUserCars()) {
+      if (popupHps && !byHp[c._hp]) continue;
       if (String(c.userID) === String(uid) && typeof c._hp === 'number' && c.placeholderCar !== true && c._hideFromStorage !== true) {
-        if (!byHp[c._hp]) byHp[c._hp] = { hp: c._hp, carID: (typeof c._carID === 'number' ? c._carID : null), name: null };
+        byHp[c._hp] = { hp: c._hp, carID: (typeof c._carID === 'number' ? c._carID : null), name: null };
       }
     }
     const entries = Object.keys(byHp).map(function (k) { return byHp[k]; }).sort(function (a, b) { return b.hp - a.hp; });
@@ -1366,6 +1379,7 @@ window.__ctScanCars = function () {
         for (const e of entries) if (e.carID != null && cache[e.carID]) e.name = cache[e.carID];
       }
     } catch (e) {}
+    if (window.__ctRaceState) window.__ctRaceState.carsCache = entries;
     emit({ type: 'cars', cars: entries });
     log('scan: my cars — ' + entries.map(function (e) { return (e.name ? e.name + ' ' : '') + e.hp + 'hp'; }).join(', '));
     return true;
