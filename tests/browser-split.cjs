@@ -79,8 +79,39 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  assert.equal(await p.locator('#ct-log').textContent(),'');
  await p.click('#ct-emergency-all');
  assert.ok(await p.evaluate(()=>messages.includes('stopRun') && messages.includes('raceStop')));
+ await p.locator('#ct-tab-race').press('ArrowRight');
+ const theme=p.locator('#ct-theme'),glass=p.locator('#ct-glass');
+ assert.equal(await theme.inputValue(),'modern');
+ assert.equal(await glass.isVisible(),false);
+ await theme.selectOption('aero');
+ const activeBorder=()=>p.locator('[role=tab][aria-selected=true]').evaluate(el=>getComputedStyle(el).borderTopWidth);
+ assert.equal(await activeBorder(),'3px');
+ await glass.fill('38');
+ assert.equal(await p.locator('#ct-glass-value').textContent(),'38%');
+ const screenshot=async name=>{
+   if(process.env.CT_SCREENSHOT) await p.locator('#ct-auto-overlay').screenshot({path:process.env.CT_SCREENSHOT.replace('.png','-'+name+'.png')});
+ };
+ await screenshot('aero');
+ await p.locator('#ct-tab-settings').press('ArrowRight');
+ assert.equal(await p.locator('#ct-panel-jobs').isVisible(),true);
+ await screenshot('aero-jobs');
+ await p.locator('#ct-tab-jobs').press('End');
+ await theme.selectOption('aero-dark');
+ await p.reload();
+ await p.addScriptTag({path:'content.js'});
+ assert.equal(await theme.isVisible(),true);
+ assert.equal(await theme.inputValue(),'aero-dark');
+ assert.equal(await activeBorder(),'3px');
+ assert.equal(await glass.inputValue(),'38');
+ await screenshot('dark');
+ await p.click('#ct-tab-jobs');
+ await bay.locator('summary').click();
+ await screenshot('dark-jobs');
+ await p.click('#ct-tab-race');
+ await screenshot('dark-race');
+ await p.click('#ct-tab-settings');
  await p.setViewportSize({width:320,height:568});
- for(const tab of ['race','jobs']){
+ for(const tab of ['settings','race','jobs']){
    await p.click('#ct-tab-'+tab);
    assert.ok(await p.locator('#ct-auto-panel').evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().bottom<=innerHeight));
  }

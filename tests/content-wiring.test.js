@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const src = require('fs').readFileSync(require.resolve('../content.js'),'utf8');
-for (const name of ['jobs','race']) {
+for (const name of ['jobs','race','settings']) {
   assert.ok(src.includes(`id="ct-tab-${name}"`),name);
   assert.ok(src.includes(`id="ct-panel-${name}"`));
 }

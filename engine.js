@@ -12,7 +12,7 @@
 // Bay states: WorkBayFloorObj._stateType 0=empty, 1=Car Wash running,
 //             2=other long job, 3=ready to collect (coin icon),
 //             4=expired/spoiled job — click to collect, then bay is empty.
-window.__ctEngineVer = '3.21.0';
+window.__ctEngineVer = '3.22.1';
 window.__ctBayJobs = window.__ctBayJobs || {};
 window.__ctSetBayJobs = function (map, defaultJob) {
   // Worker task IDs in the overlay's CT_JOBS catalog.

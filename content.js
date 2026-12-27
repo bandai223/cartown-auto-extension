@@ -156,6 +156,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         <div role="tablist" aria-label="Automation" style="display:flex; padding:3px; background:var(--background); border-radius:var(--radius-md); margin-bottom:12px;">
           <button id="ct-tab-jobs" type="button" role="tab" aria-controls="ct-panel-jobs" aria-selected="true">Jobs</button>
           <button id="ct-tab-race" type="button" role="tab" aria-controls="ct-panel-race" aria-selected="false">Race</button>
+          <button id="ct-tab-settings" type="button" role="tab" aria-controls="ct-panel-settings" aria-selected="false">Settings</button>
         </div>
         <div id="ct-panel-jobs" role="tabpanel" aria-labelledby="ct-tab-jobs">
           <div class="ct-field">
@@ -215,6 +216,22 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
             <button class="ct-action" id="ct-launch-btn">${ICO.playL}Race</button>
           </div>
           <div id="ct-race-status"></div>
+        </div>
+        <div id="ct-panel-settings" role="tabpanel" aria-labelledby="ct-tab-settings" hidden>
+          <div class="ct-section"><h3>Appearance</h3></div>
+          <div class="ct-field">
+            <label for="ct-theme">Theme</label>
+            <select id="ct-theme">
+              <option value="modern">Modern Dark</option>
+              <option value="aero">Windows 7 Aero — Classic</option>
+              <option value="aero-dark">Windows 7 Aero — Dark</option>
+            </select>
+          </div>
+          <div id="ct-glass-row" hidden>
+            <label for="ct-glass">Glass transparency</label>
+            <output id="ct-glass-value" for="ct-glass"></output>
+            <input type="range" id="ct-glass" min="0" max="100" value="65">
+          </div>
         </div>
         <div class="ct-section ct-activity">
           <h3>Activity log</h3>
@@ -329,6 +346,138 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         "#ct-log [data-kind=good] { color:#86dfb5; } #ct-log [data-kind=warn] { color:#fcd083; }\n" +
         "#ct-log .ct-log-time { color:var(--muted-foreground); flex-shrink:0; font-size:11px; }\n" +
         "#ct-auto-overlay ::selection { background: var(--primary); color: var(--primary-foreground); }";
+      fontStyle.textContent += `
+        #ct-glass-row { padding:6px 0 0; }
+        #ct-glass-value { float:right; color:var(--muted-foreground); }
+        #ct-auto-overlay #ct-glass { width:100%; margin:4px 0 0; height:24px; cursor:pointer; accent-color:var(--ring); }
+        #ct-auto-overlay[data-theme^="aero"] {
+          box-sizing:border-box; padding:0 6px 6px; border:1px solid #22384e; border-radius:8px;
+          box-shadow:inset 0 0 0 1px #ffffffa6, 0 6px 20px #0008;
+          backdrop-filter:blur(14px) saturate(145%);
+          background:
+            linear-gradient(117deg,transparent 9%,#ffffff35 9.3%,#ffffff09 19%,transparent 19.3% 55%,#ffffff29 55.3%,transparent 65%),
+            linear-gradient(#ffffff60,transparent 36px),rgb(var(--glass-tint) / var(--glass-alpha));
+          --glass-tint:135 191 239; --title-color:#071929; --halo:#fff;
+        }
+        #ct-auto-overlay[data-theme="aero-dark"] { --glass-tint:12 24 42; --title-color:#fff; --halo:#001023; }
+        #ct-auto-overlay[data-theme^="aero"] * { font-family:"Segoe UI",Tahoma,sans-serif; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-bar {
+          padding:0 2px 0 5px!important; height:35px; gap:0!important;
+          background:transparent!important; border:none!important; color:var(--title-color)!important;
+          text-shadow:0 0 3px var(--halo),0 0 6px var(--halo),0 0 10px var(--halo);
+        }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-status { color:inherit; margin-right:10px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-bar button {
+          align-self:flex-start; width:30px; height:21px; padding:0!important;
+          color:white!important; border:1px solid #0007!important; border-top:0!important;
+          border-radius:0 0 0 5px; box-shadow:inset 0 0 0 1px #ffffff70,0 1px #fff6;
+          background:linear-gradient(#c1def399,#84b3d599 49%,#34659199 51%,#73b1dc99)!important;
+        }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-bar svg { filter:drop-shadow(0 1px 1px #000); stroke-width:3; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-bar #ct-auto-close {
+          width:44px; border-radius:0 0 5px 0; background:linear-gradient(#f3aa98,#d77260 49%,#ac321c 51%,#d75a36)!important;
+        }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-bar button:hover { filter:brightness(1.25); opacity:1; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel {
+          --radius:5px; --radius-md:4px; --radius-sm:3px; --ring:#0079c5;
+          --face:linear-gradient(#fff,#f1f1f1 48%,#e4e4e4 52%,#d6d6d6);
+          --shine:inset 0 0 0 1px #ffffffa6; --edge:#8a949f;
+          border:1px solid #20364d!important; border-radius:2px!important; box-shadow:0 0 0 1px #ffffff65!important;
+        }
+        #ct-auto-overlay[data-theme="aero"] #ct-auto-panel {
+          color-scheme:light; --card:#f2f4f7; --background:#fff; --foreground:#152234; --card-foreground:#152234;
+          --secondary:#e3f2ff; --secondary-foreground:#003966; --muted-foreground:#455970;
+          --primary:#0069ad; --primary-foreground:#fff; --border:#becbd7; --input:#8597a8; --accent:#d8efff;
+          --split1:#00659f; --split2:#985400; --split3:#007050; --split4:#ad304f; --split5:#6c42ac;
+        }
+        #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel {
+          --card:#192431; --background:#101a25; --secondary:#30475c; --border:#42566a; --input:#61768d;
+          --primary:#97d9ff; --ring:#60bdff; --muted-foreground:#b3c6d9; --edge:#607993;
+          --face:linear-gradient(#536679,#405469 48%,#2c4056 52%,#26384a); --shine:inset 0 1px #ffffff42;
+        }
+        #ct-auto-overlay[data-theme^="aero"] [role=tablist] {
+          background:transparent!important; border-bottom:1px solid var(--edge); padding:0 0 0 3px!important; gap:2px;
+        }
+        #ct-auto-overlay[data-theme^="aero"] :is([role=tab],.ct-equal,#ct-race-scan,#ct-clear-log) {
+          border:1px solid var(--edge); background:var(--face); color:var(--foreground); box-shadow:var(--shine);
+        }
+        #ct-auto-overlay[data-theme^="aero"] [role=tab] { margin-bottom:-1px; border-radius:4px 4px 0 0; }
+        #ct-auto-overlay[data-theme^="aero"] [role=tab][aria-selected=true] {
+          background:var(--card); border-top:3px solid var(--ring); border-bottom-color:var(--card); font-weight:600;
+        }
+        #ct-auto-overlay[data-theme^="aero"] :is(input[type=number],input[type=search],select,#ct-log,#ct-bays) {
+          box-shadow:inset 0 1px 3px #0002,0 1px #ffffff30;
+        }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-action {
+          background:linear-gradient(#55afe6,#2385be 48%,#00629e 52%,#087ab6)!important;
+          border:1px solid #004975; box-shadow:var(--shine); color:white!important; text-shadow:0 1px 2px #002a55;
+        }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(#ct-emergency-all,.ct-action[data-stop=true]) {
+          background:linear-gradient(#d36a5a,#ba4031 48%,#96271b 52%,#a73525)!important;
+          color:white; border:1px solid #812018; box-shadow:var(--shine);
+        }
+        #ct-auto-overlay[data-theme^="aero"] .ct-dot::after { background:var(--face); border-color:var(--edge); box-shadow:var(--shine); }
+        #ct-auto-overlay[data-theme^="aero"] .ct-dot:focus-visible { outline-color:var(--ring); }
+        #ct-auto-overlay[data-theme="aero"] :is([data-state="1"],[data-kind=good]) { color:#006535; }
+        #ct-auto-overlay[data-theme="aero"] :is([data-state="2"],[data-kind=warn]) { color:#834400; }
+        #ct-auto-overlay[data-theme="aero"] [data-state="3"] { color:#005796; }
+        #ct-auto-overlay[data-theme="aero"] [data-state="4"] { color:#a32216; }
+        /* Windows 7 common controls */
+        #ct-auto-overlay[data-theme="aero"] #ct-auto-panel { --hot:linear-gradient(#eaf6fd,#d9f0fc 48%,#bee6fd 52%,#a7d9f5); --hot-edge:#3c7fb1; --row:linear-gradient(#f3f9ff,#dcebfd); --row-edge:#a9cdf3; --heading:#003399; --well:#fff; --arrow:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='7' height='4'><path d='M0 0h7L3.5 4z' fill='%23222'/></svg>"); --tick:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13'><path d='M3 6l2.5 3L10 3' fill='none' stroke='%2321409a' stroke-width='2'/></svg>"); --bar:linear-gradient(90deg,#e3e3e3,#f3f3f3 40%,#ececec); --thumb:linear-gradient(90deg,#f5f5f5,#e6e6e6 48%,#d3d3d3 52%,#c5c5c5); }
+        #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel { --hot:linear-gradient(#7fa9c9,#5c8bb0 48%,#37698f 52%,#2f618a); --hot-edge:#8fd0ff; --row:linear-gradient(#2b4a66,#213b54); --row-edge:#4f7da3; --heading:#a5d6ff; --well:#0c141d; --arrow:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='7' height='4'><path d='M0 0h7L3.5 4z' fill='%23dfefff'/></svg>"); --tick:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='13' height='13'><path d='M3 6l2.5 3L10 3' fill='none' stroke='%239fdcff' stroke-width='2'/></svg>"); --bar:linear-gradient(90deg,#14202c,#1e2d3c 40%,#192633); --thumb:linear-gradient(90deg,#5d7389,#4a6178 48%,#354b61 52%,#2c4157); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel { font-size:12px; border-radius:0!important; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(label,.ct-bay-label) { font-weight:400; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-section h3 { color:var(--heading); font-size:13px; font-weight:400; letter-spacing:0; text-transform:none; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel [role=tab] { padding:4px 6px; font-weight:400; border-radius:2px 2px 0 0; margin-top:2px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel [role=tab]:not([aria-selected=true]):hover { background:var(--hot); border-color:var(--hot-edge); opacity:1; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel [role=tab][aria-selected=true] { background:var(--card); border-top:3px solid var(--ring); border-bottom-color:var(--card); margin-top:0; box-shadow:none; font-weight:600; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(input[type=number],input[type=search]) { height:24px; padding:0 5px; border-radius:0; background:var(--well); border-color:var(--input); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(input[type=number],input[type=search]):is(:hover,:focus) { border-color:var(--hot-edge); box-shadow:none; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel select { height:24px; padding:0 24px 0 7px!important; border-radius:3px; border-color:var(--edge); box-shadow:var(--shine); background:var(--arrow) right 8px center/7px 4px no-repeat,var(--face)!important; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel select:hover { border-color:var(--hot-edge); background:var(--arrow) right 8px center/7px 4px no-repeat,var(--hot)!important; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel select option { background:var(--well); color:var(--foreground); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-field input[type=checkbox], #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays input[type=checkbox] { appearance:none; width:13px; height:13px; margin:0; padding:0; border:1px solid var(--input); border-radius:0; background:linear-gradient(135deg,var(--border),var(--well) 75%); box-shadow:inset 0 0 0 1px var(--well); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-field #ct-backup-clicks { width:13px; height:13px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-field input[type=checkbox]:checked, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays input[type=checkbox]:checked { background:var(--tick) center/13px no-repeat,linear-gradient(135deg,var(--border),var(--well) 75%); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel input[type=checkbox]:not(:disabled):hover { border-color:var(--hot-edge)!important; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel input[type=checkbox]:disabled { opacity:.5; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-glass { appearance:none; background:transparent; height:24px; padding:0; border:0; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-glass::-webkit-slider-runnable-track { height:4px; border:1px solid var(--edge); background:var(--well); box-shadow:inset 0 1px 1px #0003; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-glass::-webkit-slider-thumb { appearance:none; box-sizing:border-box; width:11px; height:20px; margin-top:-9px; border:1px solid var(--edge); border-radius:2px 2px 5px 5px; background:var(--face); box-shadow:var(--shine); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-glass:hover::-webkit-slider-thumb { background:var(--hot); border-color:var(--hot-edge); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-split { background:linear-gradient(#ffffffb0,#ffffff45 48%,transparent 52%) center/100% 12px no-repeat,var(--split) center/100% 12px no-repeat; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-dot::after { width:9px; height:20px; border:1px solid var(--edge); border-radius:2px 2px 5px 5px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-dot:hover::after { background:var(--hot); border-color:var(--hot-edge); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(#ct-bays,#ct-log,#ct-race-status) { border-radius:0; border-color:var(--input); background:var(--well); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays summary { height:28px; line-height:27px; border:1px solid transparent; border-radius:3px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays :is(.ct-bay-label,.ct-state) { height:28px; line-height:28px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays .ct-bay + .ct-bay { border-top:0; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays summary:hover, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays details[open] summary { background:var(--row); border-color:var(--row-edge); box-shadow:inset 0 0 0 1px #ffffff40; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays summary::before { width:7px; height:4px; border:0; transform:none; margin:12px 2px 0 10px; background:var(--arrow) no-repeat; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays details[open] summary::before { transform:rotate(180deg); margin-top:12px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-log-line { padding:2px 0!important; border-top:0!important; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel button { border-radius:3px; font-weight:400; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(#ct-clear-log,#ct-emergency-all,.ct-equal) { height:23px; padding:0 10px; font-size:12px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-race-scan { width:26px; height:24px; padding:0; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(#ct-bays-reload,#ct-bays-toggle) { width:24px; height:22px; padding:0; border:1px solid transparent; color:var(--heading); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(#ct-bays-reload,#ct-bays-toggle,#ct-race-scan,#ct-clear-log,.ct-equal):hover { background:var(--hot)!important; border-color:var(--hot-edge); color:var(--foreground)!important; box-shadow:var(--shine); opacity:1; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-action { height:28px; border-radius:3px; font-size:12px; font-weight:400; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-race-actions .ct-action, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-startstop { height:28px; }
+        #ct-auto-overlay[data-theme="aero"] #ct-auto-panel .ct-action:not([data-stop=true]) { background:var(--face)!important; border-color:var(--hot-edge); color:#000!important; text-shadow:none; box-shadow:inset 0 0 0 1px #4fd0f8b0,inset 0 0 0 2px #ffffffa0; }
+        #ct-auto-overlay[data-theme="aero"] #ct-auto-panel .ct-action:not([data-stop=true]):hover { background:var(--hot)!important; opacity:1; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel button:active { filter:brightness(.92); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel button:focus-visible { outline:1px dotted var(--foreground); outline-offset:-4px; box-shadow:var(--shine); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel * { scrollbar-width:auto!important; scrollbar-color:auto!important; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel::-webkit-scrollbar, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel ::-webkit-scrollbar { width:15px; height:15px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel::-webkit-scrollbar-track, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel ::-webkit-scrollbar-track { background:var(--bar); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel::-webkit-scrollbar-thumb, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel ::-webkit-scrollbar-thumb { background:var(--thumb); border:1px solid var(--edge); border-radius:2px; min-height:24px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel::-webkit-scrollbar-thumb:hover, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel ::-webkit-scrollbar-thumb:hover { border-color:var(--hot-edge); }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel::-webkit-scrollbar-button:single-button, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel ::-webkit-scrollbar-button:single-button { display:block; height:15px; background:var(--bar); }
+        #ct-auto-overlay[data-theme="aero"] #ct-auto-panel::-webkit-scrollbar-button:single-button:vertical:decrement, #ct-auto-overlay[data-theme="aero"] #ct-auto-panel ::-webkit-scrollbar-button:single-button:vertical:decrement { background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><path d='M1 6h7L4.5 2z' fill='%23444'/></svg>") center no-repeat,var(--bar); }
+        #ct-auto-overlay[data-theme="aero"] #ct-auto-panel::-webkit-scrollbar-button:single-button:vertical:increment, #ct-auto-overlay[data-theme="aero"] #ct-auto-panel ::-webkit-scrollbar-button:single-button:vertical:increment { background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><path d='M1 3h7L4.5 7z' fill='%23444'/></svg>") center no-repeat,var(--bar); }
+        #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel::-webkit-scrollbar-button:single-button:vertical:decrement, #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel ::-webkit-scrollbar-button:single-button:vertical:decrement { background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><path d='M1 6h7L4.5 2z' fill='%23cfe4f7'/></svg>") center no-repeat,var(--bar); }
+        #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel::-webkit-scrollbar-button:single-button:vertical:increment, #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel ::-webkit-scrollbar-button:single-button:vertical:increment { background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><path d='M1 3h7L4.5 7z' fill='%23cfe4f7'/></svg>") center no-repeat,var(--bar); }
+      `;
       document.head.appendChild(fontStyle);
     } catch (e) {}
     document.body.appendChild(host);
@@ -416,7 +565,30 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       host.style.left = Math.max(0, Math.min(host.offsetLeft, window.innerWidth - host.offsetWidth)) + 'px';
       host.style.setProperty('--panel-height', Math.max(0, window.innerHeight - top - bar.offsetHeight - 8) + 'px');
     }
-    fitPanel();
+    const theme = host.querySelector('#ct-theme');
+    const glass = host.querySelector('#ct-glass');
+    function applyAppearance() {
+      host.dataset.theme = theme.value;
+      host.style.setProperty('--glass-alpha', String(1 - Number(glass.value) / 100));
+      host.querySelector('#ct-glass-row').hidden = theme.value === 'modern';
+      host.querySelector('#ct-glass-value').textContent = glass.value + '%';
+      fitPanel();
+    }
+    try {
+      const prefs = JSON.parse(localStorage.getItem('ctAppearance') || '{}');
+      if ([...theme.options].some(opt => opt.value === prefs.theme)) theme.value = prefs.theme;
+      if (Number.isFinite(prefs.glass)) glass.value = prefs.glass;
+    } catch (e) {}
+    applyAppearance();
+    function saveAppearance() {
+      applyAppearance();
+      try {
+        localStorage.setItem('ctAppearance', JSON.stringify({theme:theme.value, glass:Number(glass.value)}));
+      } catch (e) { log('Could not save appearance settings.'); }
+    }
+    theme.addEventListener('change', saveAppearance);
+    glass.addEventListener('input', applyAppearance);
+    glass.addEventListener('change', saveAppearance);
     window.addEventListener('resize', fitPanel);
     const tabs = [...host.querySelectorAll('[role=tab]')];
     function setActiveTab(name, persist) {
@@ -433,13 +605,17 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       tab.addEventListener('keydown', e => {
         if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
         e.preventDefault();
-        const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[1] : tabs.find(t => t !== tab);
+        const step = e.key === 'ArrowLeft' ? -1 : 1;
+        const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs.at(-1) : tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
         next.click();
         next.focus();
       });
     }
     let activeTab = 'jobs';
-    try { if (localStorage.getItem('ctActiveTab') === 'race') activeTab = 'race'; } catch (e) {}
+    try {
+      const savedTab = localStorage.getItem('ctActiveTab');
+      if (tabs.some(tab => tab.id === 'ct-tab-' + savedTab)) activeTab = savedTab;
+    } catch (e) {}
     setActiveTab(activeTab, false);
 
     // Drag to relocate (header bar only)
@@ -580,7 +756,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       const lock = mode === 'unlock' ? ' · Locked' : ' · Lv' + j[6];
       return j[1] + (metric ? ' — ' + metric : '') + (ctIsLocked(j) ? lock : '');
     }
-    const splitColors = ['#7dd3fc', '#fbbf24', '#6ee7b7', '#fda4af', '#c4b5fd'];
+    const splitColors = ['#7dd3fc', '#fbbf24', '#6ee7b7', '#fda4af', '#c4b5fd'].map((color,i) => `var(--split${i+1},${color})`);
     function equalShares(n) {
       return Array.from({length:n}, (_,i) => Math.floor(100/n) + Number(i < 100%n));
     }
@@ -911,6 +1087,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       if (raceRepeatTimer) { clearTimeout(raceRepeatTimer); raceRepeatTimer = null; }
       raceOn = false;
       raceBtn.innerHTML = ICO.playL + 'Find Race';
+      raceBtn.dataset.stop = 'false';
       raceBtn.style.background = 'var(--primary)'; raceBtn.style.color = 'var(--primary-foreground)';
       if (statusText) raceStatusEl.textContent = statusText;
     }
@@ -918,6 +1095,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       const cfg = raceCfg();
       raceOn = true;
       raceBtn.innerHTML = ICO.squareL + 'Stop find race';
+      raceBtn.dataset.stop = 'true';
       raceBtn.style.background = 'var(--destructive)'; raceBtn.style.color = '#fff';
       raceCmd('raceArm', cfg);
       raceStatusEl.textContent = raceRepeatTotal > 1
@@ -930,6 +1108,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     function launchStopSession(statusText) {
       launchOn = false;
       launchBtn.innerHTML = ICO.playL + 'Race';
+      launchBtn.dataset.stop = 'false';
       launchBtn.style.background = 'var(--primary)'; launchBtn.style.color = 'var(--primary-foreground)';
       if (statusText) raceStatusEl.textContent = statusText;
     }
@@ -938,6 +1117,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       cfg.launchShiftOnly = true; // engine skips car finding/picking + results exit
       launchOn = true;
       launchBtn.innerHTML = ICO.squareL + 'Stop race';
+      launchBtn.dataset.stop = 'true';
       launchBtn.style.background = 'var(--destructive)'; launchBtn.style.color = '#fff';
       raceCmd('raceArm', cfg);
       raceStatusEl.textContent = 'Race armed — launch & shift only (open the Practice race panel)';
@@ -1030,6 +1210,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       autoRunning = !!running;
       statusEl.dataset.running = String(autoRunning);
       runBtn.innerHTML = running ? ICO.squareL + 'Stop Jobs' : ICO.playL + 'Start Jobs';
+      runBtn.dataset.stop = String(autoRunning);
       runBtn.style.background = running ? 'var(--destructive)' : 'var(--primary)';
       runBtn.style.color = running ? '#fff' : 'var(--primary-foreground)';
     }
