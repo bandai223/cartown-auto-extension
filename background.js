@@ -6,7 +6,7 @@
 async function ensureEngine(tabId) {
   const has = await chrome.scripting.executeScript({
     target: { tabId: tabId },
-    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && typeof window.__ctScanCars === 'function' && window.__ctEngineVer === '3.11.0'; },
+    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && typeof window.__ctScanCars === 'function' && window.__ctEngineVer === '3.21.0'; },
     world: 'MAIN'
   });
   if (!has || !has[0] || !has[0].result) {
@@ -100,11 +100,22 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
         await ensureEngine(tabId);
         await chrome.scripting.executeScript({
           target: { tabId: tabId },
-          func: function (j, w, ms, maxMs) { return window.__ctAutoRun(j, w, ms, maxMs); },
-          args: [msg.job || 'carwash', msg.workerCount || 0, msg.intervalMs || 8000, msg.maxIntervalMs || msg.intervalMs || 8000],
+          func: function (j, w, ms, maxMs, map) {
+            window.__ctSetBayJobs(map, j);
+            return window.__ctAutoRun(j, w, ms, maxMs);
+          },
+          args: [msg.job || 'carwash', msg.workerCount || 0, msg.intervalMs || 8000, msg.maxIntervalMs || msg.intervalMs || 8000, msg.bayJobs || {}],
           world: 'MAIN'
         });
         ctUpdateBadge({ running: true, sessionKnown: false, coinsDelta: 0 });
+        sendResponse({ ok: true });
+      } else if (msg.type === 'bayJobs' && senderTabId) {
+        await ensureEngine(senderTabId);
+        await chrome.scripting.executeScript({
+          target: { tabId: senderTabId }, world: 'MAIN',
+          func: (map, job) => window.__ctSetBayJobs(map, job),
+          args: [msg.bayJobs || {}, msg.job || null]
+        });
         sendResponse({ ok: true });
       } else if (msg.type === 'jobInterval' && senderTabId) {
         await chrome.scripting.executeScript({
