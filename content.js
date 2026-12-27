@@ -115,7 +115,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       position: fixed; top: 60px; left: 20px; z-index: 2147483647;
       font-family: 'Geist', system-ui, -apple-system, sans-serif; font-size: 12px; font-weight: 400; line-height: 1.5;
       pointer-events: auto; user-select: none; color-scheme: dark; text-align: left;
-      width: 260px; /* fixed width */
+      width: min(420px, 100vw - 40px);
       /* shadcn/ui dark-neutral theme tokens (ui.shadcn.com/docs/theming), */
       /* translated to vanilla CSS — components below reference these vars. */
       --background: oklch(0.145 0 0); --foreground: oklch(0.985 0 0);
@@ -137,6 +137,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
       ">
         <h2 data-slot="card-title" style="font-size:13px; font-weight: 600; flex:1; margin:0;">Car Town Auto</h2>
+        <span id="ct-auto-status" role="status" aria-label="Jobs">Stopped</span>
         <button id="ct-auto-hide" title="Hide panel" style="
           background: transparent; border: none; color: var(--muted-foreground); cursor: pointer;
           padding: 8px; line-height: 1; flex-shrink:0;
@@ -152,76 +153,76 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         display: block; width: 100%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.45), 0 8px 10px -6px rgba(0,0,0,0.4);
         box-sizing: border-box;
       ">
-        <label for="ct-sort" data-slot="field-label" style="display:block; font-size:12px; font-weight:500; color:var(--foreground); margin-bottom:4px;">Sort jobs by:</label>
-        <select id="ct-sort" style="width:100%; min-width:0; box-sizing:border-box; padding:8px; margin-bottom:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
+        <div role="tablist" aria-label="Automation" style="display:flex; padding:3px; background:var(--background); border-radius:var(--radius-md); margin-bottom:12px;">
+          <button id="ct-tab-jobs" type="button" role="tab" aria-controls="ct-panel-jobs" aria-selected="true">Jobs</button>
+          <button id="ct-tab-race" type="button" role="tab" aria-controls="ct-panel-race" aria-selected="false">Race</button>
+        </div>
+        <div id="ct-panel-jobs" role="tabpanel" aria-labelledby="ct-tab-jobs">
+          <div class="ct-field">
+            <label for="ct-sort">Sort by</label>
+            <select id="ct-sort">
           <option value="bestpay" selected>Best pay per minute</option>
           <option value="xp">Best XP per minute</option>
           <option value="fastest">Fastest job</option>
           <option value="payout">Biggest payout</option>
           <option value="unlock">Unlock level (lowest first)</option>
           <option value="az">Name A–Z</option>
-        </select>
-        <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-          <label for="ct-job" data-slot="field-label" style="font-size:12px; font-weight:500; color:var(--foreground); flex:1;">Job:</label>
-          <button id="ct-jobinfo-toggle" title="Hide job info" style="background:transparent; border:none; color:var(--muted-foreground); cursor:pointer; padding:4px; line-height:1; flex-shrink:0;">${ICO.chevronDown}</button>
+            </select>
+          </div>
+          <div class="ct-section">
+            <h3>Work bays</h3>
+            <button id="ct-bays-reload" title="Refresh work bays">${ICO.rotateCw}</button>
+            <button id="ct-bays-toggle" aria-controls="ct-bays" title="Hide work bays">${ICO.chevronDown}</button>
+          </div>
+          <div id="ct-bays">Scanning work bays…</div>
+          <div class="ct-field">
+            <label for="ct-workers">Workers</label>
+            <input type="number" id="ct-workers" min="0" max="9" value="2">
+            <span>0 = unlimited</span>
+          </div>
+          <div class="ct-field">
+            <label for="ct-job-interval-min">Job interval</label>
+            <input type="number" id="ct-job-interval-min" min="1" max="600" value="8" aria-label="Minimum job interval in seconds">
+            <span>–</span>
+            <input type="number" id="ct-job-interval-max" min="1" max="600" value="15" aria-label="Maximum job interval in seconds">
+            <span>sec</span>
+          </div>
+          <div class="ct-field">
+            <label for="ct-backup-clicks">Backup clicks</label>
+            <input type="checkbox" id="ct-backup-clicks">
+            <span>Only if jobs won't start. Shows the debugging banner.</span>
+          </div>
+          <button class="ct-action" id="ct-startstop">${ICO.playL}Start Jobs</button>
         </div>
-        <select id="ct-job" style="width:100%; min-width:0; box-sizing:border-box; padding:8px; margin-bottom:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;"></select>
-        <div id="ct-jobinfo" style="padding:8px; background:var(--background); border-radius:var(--radius-md); font-size:12px; color:var(--foreground); white-space:pre-line; margin-bottom:8px;">Select a job…</div>
-        <div style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:500; color:var(--foreground); margin-bottom:4px;">Work bays: <button id="ct-bays-reload" title="Reload work bay status" style="background:var(--secondary); border:none; border-radius:var(--radius-md); color:var(--secondary-foreground); cursor:pointer; font-size:12px; line-height:1; padding:4px 8px;">${ICO.rotateCw}</button><button id="ct-bays-toggle" title="Hide work bays" style="background:transparent; border:none; color:var(--muted-foreground); cursor:pointer; padding:4px; line-height:1; flex-shrink:0; margin-left:auto;">${ICO.chevronDown}</button></div>
-        <div id="ct-bays" style="padding:8px; background:var(--background); border-radius:var(--radius-md); font-size:12px; color:var(--foreground); white-space:pre-line; margin-bottom:8px;">Auto-scanning work bays…</div>
-        <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-          <label for="ct-workers" data-slot="field-label" style="font-size:12px; font-weight:500; color:var(--foreground);">Available workers:</label>
-          <input type="number" id="ct-workers" min="0" max="9" value="2"
-            style="width:50px; box-sizing:border-box; padding:8px; background:var(--background); border:1px solid var(--input);
-                   border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
-          <span style="font-size:12px; color:var(--muted-foreground);">0=unlimited</span>
+        <div id="ct-panel-race" role="tabpanel" aria-labelledby="ct-tab-race" hidden>
+          <div class="ct-field">
+            <label for="ct-race-car">Car</label>
+            <select id="ct-race-car"><option value="">Auto — strongest car</option></select>
+            <button id="ct-race-scan" title="Scan my cars">${ICO.rotateCw}</button>
+          </div>
+          <div class="ct-field">
+            <label for="ct-race-maxhp">Rival HP limit</label>
+            <input type="number" id="ct-race-maxhp" min="0" value="0" placeholder="any">
+            <span>0 = no limit</span>
+          </div>
+          <div class="ct-field">
+            <label for="ct-race-repeat">Repeat races</label>
+            <input type="number" id="ct-race-repeat" min="1" max="999" step="1" value="1">
+            <span>1 = once</span>
+          </div>
+          <div class="ct-race-actions">
+            <button class="ct-action" id="ct-race-btn">${ICO.playL}Find Race</button>
+            <button class="ct-action" id="ct-launch-btn">${ICO.playL}Race</button>
+          </div>
+          <div id="ct-race-status"></div>
         </div>
-        <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-          <label for="ct-job-interval-min" style="font-weight:500;">Job interval (s):</label>
-          <input type="number" id="ct-job-interval-min" min="1" max="600" value="8" title="Minimum seconds between job ticks"
-            style="width:60px; box-sizing:border-box; padding:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
-          <span style="font-size:12px; color:var(--muted-foreground);">–</span>
-          <input type="number" id="ct-job-interval-max" min="1" max="600" value="15" title="Maximum seconds between job ticks"
-            style="width:60px; box-sizing:border-box; padding:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
+        <div class="ct-section ct-activity">
+          <h3>Activity log</h3>
+          <span id="ct-next"></span>
+          <button id="ct-clear-log">Clear</button>
+          <button id="ct-emergency-all" title="Emergency stop — stop jobs and races">${ICO.squareF}Stop all</button>
         </div>
-        <div id="ct-auto-status" style="font-size:12px; color:var(--foreground); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:8px;">Stopped</div>
-        <div style="display:flex; gap:8px; margin-bottom:8px;">
-          <button id="ct-startstop" style="flex:1; padding:8px 12px; background:var(--primary); border:none; border-radius:var(--radius-md); color:var(--primary-foreground); cursor:pointer; font-size:12px; font-weight:500;">${ICO.playL}Start</button>
-        </div>
-        <hr data-slot="separator" style="border:none; height:1px; background:var(--border); margin:12px 0;">
-        <h3 style="font-size:13px; font-weight:600; color:var(--foreground); margin:0 0 8px;">Race</h3>
-        <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; min-width:0;">
-          <label for="ct-race-car" data-slot="field-label" style="font-size:12px; font-weight:500; color:var(--foreground); flex-shrink:0;">Car:</label>
-          <select id="ct-race-car" style="flex:1 1 0; min-width:0; max-width:100%; box-sizing:border-box; padding:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
-            <option value="">Auto — strongest car</option>
-          </select>
-          <button id="ct-race-scan" title="Scan my cars" style="background:var(--secondary); border:none; border-radius:var(--radius-md); color:var(--secondary-foreground); cursor:pointer; font-size:12px; line-height:1; padding:8px 10px; height:36px; flex-shrink:0;">${ICO.rotateCw}</button>
-        </div>
-        <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; min-width:0;">
-          <label for="ct-race-maxhp" data-slot="field-label" style="font-size:12px; font-weight:500; color:var(--foreground); flex-shrink:0;">Rival HP limit</label>
-          <input type="number" id="ct-race-maxhp" min="0" value="0" placeholder="any"
-            style="width:64px; box-sizing:border-box; padding:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
-          <span style="font-size:12px; color:var(--muted-foreground);">0 = no limit</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px; min-width:0;">
-          <label for="ct-race-repeat" data-slot="field-label" style="font-size:12px; font-weight:500; color:var(--foreground); flex-shrink:0;">Repeat races:</label>
-          <input type="number" id="ct-race-repeat" min="1" max="999" step="1" value="1"
-            style="width:64px; box-sizing:border-box; padding:8px; background:var(--background); border:1px solid var(--input); border-radius:var(--radius-md); color:var(--foreground); font-size:12px;">
-          <span style="font-size:12px; color:var(--muted-foreground);">1 = once</span>
-        </div>
-        <div style="display:flex; gap:8px; margin-bottom:8px;">
-          <button id="ct-race-btn" style="flex:1; padding:8px 12px; background:var(--primary); border:none; border-radius:var(--radius-md); color:var(--primary-foreground); cursor:pointer; font-size:12px; font-weight:500;">${ICO.playL}Find Race</button>
-        </div>
-        <div style="display:flex; gap:8px; margin-bottom:8px;">
-          <button id="ct-launch-btn" style="flex:1; padding:8px 12px; background:var(--primary); border:none; border-radius:var(--radius-md); color:var(--primary-foreground); cursor:pointer; font-size:12px; font-weight:500;">${ICO.playL}Race</button>
-        </div>
-        <div id="ct-race-status" style="padding:8px; background:var(--background); border-radius:var(--radius-md); font-size:12px; color:var(--foreground); white-space:pre-line; margin-bottom:8px;"></div>
-        <div style="position:relative; margin-top:8px;">
-          <pre id="ct-log" data-slot="scroll-area" style="margin:0; padding:12px; background:var(--background);
-             border-radius:var(--radius-md); font-size:12px; line-height:1.6; color:var(--foreground); max-height:176px; overflow:auto;
-             white-space:pre-wrap; overflow-wrap:anywhere; text-align:left; font-family:inherit;"></pre>
-          <button id="ct-emergency-all" title="Emergency stop — stop job automation and race autoplay now" style="position:absolute; right:6px; bottom:6px; padding:4px 8px; background:var(--destructive); border:none; border-radius:var(--radius-md); color:#fff; cursor:pointer; line-height:1;">${ICO.squareF}</button>
-        </div>
+        <div id="ct-log" role="log" aria-label="Activity log"></div>
       </div>
     `;
     // Bundled Geist variable font (fonts/Geist-Variable.woff2, web-accessible).
@@ -243,20 +244,90 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         "#ct-auto-overlay button { transition: background-color .15s ease, opacity .15s ease, filter .15s ease, color .15s ease; }\n" +
         "#ct-auto-overlay button:hover { opacity: .9; }\n" +
         "#ct-auto-overlay button:active { filter: brightness(0.97); }\n" +
-        "#ct-auto-hide, #ct-auto-close, #ct-jobinfo-toggle, #ct-bays-toggle { border-radius: var(--radius-md); }\n" +
-        "#ct-auto-hide:hover, #ct-auto-close:hover, #ct-bays-reload:hover, #ct-race-scan:hover, #ct-jobinfo-toggle:hover, #ct-bays-toggle:hover { background: var(--accent) !important; color: var(--accent-foreground) !important; }\n" +
+        "#ct-auto-hide, #ct-auto-close, #ct-bays-toggle { border-radius: var(--radius-md); }\n" +
+        "#ct-auto-hide:hover, #ct-auto-close:hover, #ct-bays-reload:hover, #ct-race-scan:hover, #ct-bays-toggle:hover { background: var(--accent) !important; color: var(--accent-foreground) !important; }\n" +
         "#ct-auto-overlay select { appearance: none; -webkit-appearance: none; padding-right: 30px !important; background-image: url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>\") !important; background-repeat: no-repeat !important; background-position: right 8px center !important; background-size: 14px !important; }\n" +
-        "#ct-jobinfo, #ct-bays, #ct-race-status, #ct-log { border: 1px solid var(--border); }\n" +
-        "#ct-race-status:empty { display: none; }\n" +
-        "#ct-log { scrollbar-width: thin; scrollbar-color: var(--secondary) transparent; }\n" +
+        `
+        #ct-auto-panel { max-height:var(--panel-height); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+        #ct-auto-status { font-size:11px; color:var(--muted-foreground); }
+        #ct-auto-status::before { content:"Jobs: "; }
+        #ct-auto-status[data-running=true] { color:#86dfb5; }
+        #ct-auto-panel .ct-field, #ct-auto-panel .ct-section, #ct-auto-panel .ct-race-actions {
+          display:flex; gap:8px; align-items:center; margin-bottom:10px;
+        }
+        #ct-auto-panel .ct-field label { flex:0 0 104px; font-weight:500; line-height:1.4; }
+        #ct-auto-panel .ct-field span { color:var(--muted-foreground); }
+        #ct-auto-panel .ct-field input, #ct-auto-panel select, #ct-bays input[type=search] {
+          box-sizing:border-box; background-color:var(--background); border:1px solid var(--input);
+          color:var(--foreground); border-radius:var(--radius-md); padding:0 9px; height:34px; font-size:12px; min-width:0;
+        }
+        #ct-auto-panel .ct-field input { width:66px; }
+        #ct-auto-panel #ct-backup-clicks { width:16px; height:16px; flex-shrink:0; accent-color:var(--primary); }
+        #ct-auto-panel select { flex:1; }
+        #ct-auto-panel .ct-section { gap:4px; margin-bottom:6px; }
+        #ct-auto-panel .ct-section h3 { color:var(--muted-foreground); font-size:11px; letter-spacing:.07em; text-transform:uppercase; margin:0 auto 0 0; font-weight:600; }
+        #ct-auto-panel .ct-section button, #ct-race-scan {
+          border:0; padding:0 7px; cursor:pointer; color:var(--muted-foreground); font-size:12px;
+          height:28px; background:transparent; border-radius:var(--radius-sm);
+        }
+        #ct-auto-panel #ct-race-scan { height:34px; width:34px; background:var(--secondary); color:var(--foreground); }
+        #ct-auto-panel .ct-action { width:100%; border:0; border-radius:var(--radius-md); cursor:pointer; background:var(--primary); color:var(--primary-foreground); font-size:13px; font-weight:600; }
+        #ct-auto-panel .ct-activity { margin-top:14px; padding-top:10px; border-top:1px solid var(--border); }
+        #ct-auto-panel #ct-emergency-all { background:#482529; color:#ffb5b5; padding:0 10px; gap:5px; }
+        #ct-auto-panel #ct-emergency-all:hover { background:#642c32; }
+        #ct-auto-panel #ct-clear-log:hover { color:var(--foreground); background:var(--secondary); }
+        #ct-race-status, #ct-log { padding:10px; background:var(--background); border:1px solid var(--border); border-radius:var(--radius-md); overflow-wrap:anywhere; white-space:pre-wrap; }
+        #ct-race-status:empty { display:none; }
+        #ct-log { overflow:auto; max-height:132px; padding:4px 10px; scrollbar-width:thin; font-size:12px; line-height:1.45; }
+        #ct-next { font-size:11px; color:var(--muted-foreground); margin-right:4px; }
+        #ct-log:empty::before { content:"No activity yet"; line-height:28px; color:var(--muted-foreground); }
+        @media(max-width:390px) {
+          #ct-auto-panel .ct-field { flex-wrap:wrap; gap:6px; }
+          #ct-auto-panel .ct-field label { flex-basis:100%; }
+          #ct-auto-panel .ct-section h3 { font-size:10px; letter-spacing:.02em; }
+        }
+        ` +
         "#ct-log::-webkit-scrollbar { width: 8px; height: 8px; }\n" +
         "#ct-log::-webkit-scrollbar-thumb { background: var(--secondary); border-radius: var(--radius-md); }\n" +
         "#ct-auto-overlay .ct-ico { width: 14px; height: 14px; flex-shrink: 0; vertical-align: -2px; }\n" +
         "#ct-auto-overlay button .ct-ico { width: 16px; height: 16px; }\n" +
         "#ct-auto-overlay button .ct-ico { vertical-align: middle; }\n" +
-        "#ct-bays .ct-bay { display: flex; align-items: center; gap: 8px; }\n" +
-        "#ct-log .ct-log-line { display: flex; align-items: baseline; gap: 8px; text-align: left; }\n" +
-        "#ct-log .ct-log-time { color: var(--muted-foreground); flex-shrink: 0; }\n" +
+        "#ct-auto-panel [role=tab] { flex:1; padding:6px; font-size:12px; cursor:pointer; border:none; border-radius:var(--radius-sm); background:transparent; color:var(--muted-foreground); }\n" +
+        "#ct-auto-panel [aria-selected=true] { background:var(--secondary); color:var(--secondary-foreground); }\n" +
+        "#ct-bays { max-height:clamp(200px,45vh,420px); overflow:auto; scrollbar-width:thin; margin-bottom:14px; background:var(--background); border:1px solid var(--border); border-radius:var(--radius-md); }\n" +
+        "#ct-bays details { grid-area:1/1/auto/-1; min-width:0; }\n" +
+        "#ct-bays summary { position:relative; list-style:none; cursor:pointer; box-sizing:border-box; height:34px; line-height:34px; padding:0 10px 0 136px; overflow:hidden; text-overflow:ellipsis; font-size:12px; }\n" +
+        "#ct-bays summary:hover, #ct-bays details[open] summary { background:var(--secondary); }\n" +
+        "#ct-bays details:not([open]) summary::after { content:''; position:absolute; left:136px; right:30px; bottom:3px; height:2px; border-radius:1px; background:var(--split,none); }\n" +
+        "#ct-bays summary::before { content:''; float:right; width:6px; height:6px; border:solid var(--muted-foreground); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:12px 3px 0 10px; }\n" +
+        "#ct-bays details[open] summary::before { transform:rotate(225deg); margin-top:15px; }\n" +
+        "#ct-bays summary:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }\n" +
+        "#ct-bays details label { display:flex; align-items:center; gap:5px; min-height:28px; cursor:pointer; white-space:normal; }\n" +
+        "#ct-bays label:has(:disabled:not(:checked)) { color:var(--muted-foreground); cursor:default; }\n" +
+        "#ct-auto-overlay #ct-bays input[type=checkbox] { height:16px; width:16px; flex-shrink:0; accent-color:var(--primary); }\n" +
+        "#ct-bays input[type=search] { width:calc(100% - 20px); margin:8px 10px 4px; }\n" +
+        "#ct-bays details > span { padding:0 10px; }\n" +
+        "#ct-bays .ct-shares { grid-column:1/-1; min-width:0; padding:6px 10px 10px; }\n" +
+        "#ct-bays details:not([open]) + .ct-shares { display:none; }\n" +
+        "#ct-bays .ct-shares:empty { display:none; }\n" +
+        "#ct-bays .ct-share { display:flex; justify-content:space-between; padding-left:6px; margin:4px 0; white-space:normal; }\n" +
+        "#ct-bays .ct-equal { background:var(--secondary); color:var(--foreground); border:0; border-radius:var(--radius-sm); cursor:pointer; height:24px; padding:0 9px; font-size:11px; margin-left:auto; }\n" +
+        "#ct-bays .ct-split { position:relative; display:flex; align-items:center; height:28px; margin:3px 12px; background:var(--split) center/100% 8px no-repeat; }\n" +
+        "#ct-bays .ct-dot { position:absolute; transform:translateX(-50%); width:24px; height:26px; display:grid; place-items:center; cursor:ew-resize; touch-action:none; border-radius:6px; }\n" +
+        "#ct-bays .ct-dot::after { content:''; width:15px; height:15px; background:white; border:2px solid #222; border-radius:50%; }\n" +
+        "#ct-bays .ct-dot:focus-visible { outline:2px solid white; z-index:2; }\n" +
+        "#ct-bays .ct-choices { display:block; max-height:140px; overflow:auto; scrollbar-width:thin; padding:0 10px; }\n" +
+        "#ct-bays .ct-bay { display:grid; grid-template-columns:54px 72px 1fr; white-space:nowrap; }\n" +
+        "#ct-bays .ct-bay + .ct-bay { border-top:1px solid var(--border); }\n" +
+        "#ct-bays .ct-bay-label, #ct-bays .ct-state { grid-row:1; align-self:start; height:34px; line-height:34px; z-index:1; pointer-events:none; }\n" +
+        "#ct-bays .ct-bay-label { grid-column:1; padding-left:10px; font-weight:600; font-size:12px; }\n" +
+        "#ct-bays .ct-state { grid-column:2; display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted-foreground); }\n" +
+        "#ct-bays .ct-state::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }\n" +
+        "#ct-bays [data-state='1'] { color:#86dfb5; } #ct-bays [data-state='2'] { color:#fcd083; } #ct-bays [data-state='3'] { color:#98caff; } #ct-bays [data-state='4'] { color:#ff9999; }\n" +
+        "#ct-log .ct-log-line { display:flex; align-items:baseline; gap:8px; padding:4px 0; }\n" +
+        "#ct-log .ct-log-line + .ct-log-line { border-top:1px solid var(--border); }\n" +
+        "#ct-log [data-kind=good] { color:#86dfb5; } #ct-log [data-kind=warn] { color:#fcd083; }\n" +
+        "#ct-log .ct-log-time { color:var(--muted-foreground); flex-shrink:0; font-size:11px; }\n" +
         "#ct-auto-overlay ::selection { background: var(--primary); color: var(--primary-foreground); }";
       document.head.appendChild(fontStyle);
     } catch (e) {}
@@ -294,6 +365,16 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     };
     intervalMinEl.addEventListener('change', applyInterval);
     intervalMaxEl.addEventListener('change', applyInterval);
+    // Off: clicks go straight to the game canvas. On: chrome.debugger clicks.
+    // The page engine reads this from the root element's dataset.
+    const backupEl = host.querySelector('#ct-backup-clicks');
+    const applyBackup = function () { document.documentElement.dataset.ctBackup = backupEl.checked ? '1' : '0'; };
+    try { backupEl.checked = localStorage.getItem('ctBackupClicks') === '1'; } catch (e) {}
+    applyBackup();
+    backupEl.addEventListener('change', function () {
+      applyBackup();
+      try { localStorage.setItem('ctBackupClicks', backupEl.checked ? '1' : '0'); } catch (e) {}
+    });
     const saveWorkers = function () {
       const v = Math.max(0, parseInt(workersEl.value, 10) || 0);
       try { localStorage.setItem('ctWorkers', String(v)); } catch (e) {}
@@ -316,7 +397,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     try {
       const saved = JSON.parse(localStorage.getItem('ctAutoOverlayV2') || '{}');
       if (saved.x != null && saved.y != null) {
-        host.style.left = saved.x + 'px';
+        host.style.left = Math.max(0, Math.min(saved.x, window.innerWidth - host.offsetWidth)) + 'px';
         host.style.top = saved.y + 'px';
         host.style.right = 'auto';
       }
@@ -327,6 +408,39 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     const panel = host.querySelector('#ct-auto-panel');
     const statusEl = host.querySelector('#ct-auto-status');
     const logEl = host.querySelector('#ct-log');
+    host.querySelector('#ct-clear-log').addEventListener('click', () => logEl.replaceChildren());
+    function fitPanel() {
+      if (host.style.display === 'none') return;
+      const top = Math.max(0, Math.min(host.offsetTop, window.innerHeight - bar.offsetHeight - 150));
+      host.style.top = top + 'px';
+      host.style.left = Math.max(0, Math.min(host.offsetLeft, window.innerWidth - host.offsetWidth)) + 'px';
+      host.style.setProperty('--panel-height', Math.max(0, window.innerHeight - top - bar.offsetHeight - 8) + 'px');
+    }
+    fitPanel();
+    window.addEventListener('resize', fitPanel);
+    const tabs = [...host.querySelectorAll('[role=tab]')];
+    function setActiveTab(name, persist) {
+      for (const tab of tabs) {
+        const selected = tab.id === 'ct-tab-' + name;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        host.querySelector('#' + tab.getAttribute('aria-controls')).hidden = !selected;
+      }
+      if (persist) try { localStorage.setItem('ctActiveTab', name); } catch (e) {}
+    }
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => setActiveTab(tab.id.slice(7), true));
+      tab.addEventListener('keydown', e => {
+        if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+        e.preventDefault();
+        const next = e.key === 'Home' ? tabs[0] : e.key === 'End' ? tabs[1] : tabs.find(t => t !== tab);
+        next.click();
+        next.focus();
+      });
+    }
+    let activeTab = 'jobs';
+    try { if (localStorage.getItem('ctActiveTab') === 'race') activeTab = 'race'; } catch (e) {}
+    setActiveTab(activeTab, false);
 
     // Drag to relocate (header bar only)
     let dragging = false, dx = 0, dy = 0;
@@ -342,6 +456,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       if (!dragging) return;
       host.style.left = (e.clientX - dx) + 'px';
       host.style.top = (e.clientY - dy) + 'px';
+      fitPanel();
       host.style.right = 'auto';
     });
     document.addEventListener('mouseup', function () {
@@ -382,28 +497,66 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         if (msg && msg.type === 'ctToggleOverlay') {
           const showing = host.style.display === 'none';
           host.style.display = showing ? '' : 'none';
+          if (showing) fitPanel();
           sendResponse({ ok: true, shown: showing });
         }
       });
     } catch (e) {}
 
     // --- Panel button handlers ---
+    // Engine messages are technical; show a plain sentence and keep the
+    // original as the row's tooltip. Kinds: good, warn, info; null hides it.
+    const bayNums = Object.create(null);
+    const LOG_RULES = [
+      [/^(Trusted click:|(Start|Stop) message sent|Stopping\.\.\.|Emergency stop|menu already open|idle$)/, null],
+      // Routine waiting and menu steps: nothing for the user to act on.
+      [/^((finished|expired) job on bay|opened Service Menu|switching Service Menu|waiting: worker limit|all bays busy|open bay menu shows|Waiting for (assigned job|work bays))/, null],
+      [/^requesting trusted click on (.+?) Start.*? at \S+(?: for bay (\S+))?/, 'good', m => bayText(m[2]) + 'Starting ' + m[1]],
+      [/^collected finished job on bay h=(\S+)/, 'good', m => bayText('h:' + m[1]) + 'Job collected'],
+      [/^collected expired job on bay h=(\S+)/, 'warn', m => bayText('h:' + m[1]) + 'Expired job cleared'],
+      [/^selected job "(.+)" is locked \(unlock Lv (.+?)\)/, 'warn', m => m[1] + ' is locked until level ' + m[2]],
+      [/^No selected jobs available/, 'warn', () => 'None of this bay\'s jobs are available. Choose others.'],
+      [/^closing Max Workers/, 'warn', () => 'No free workers in the game, closing the popup'],
+      [/^(.+) Start is off-screen/, 'warn', m => 'Could not find ' + m[1] + ' in the menu'],
+      [/^no game stage found/, 'warn', () => 'Game not ready yet'],
+      [/^Starting work bay jobs \(workers=(\d+)\)/, 'info', m => 'Jobs started (' + (m[1] === '0' ? 'unlimited workers' : m[1] + (m[1] === '1' ? ' worker' : ' workers')) + ')'],
+      [/^Stopped \(emergency\)/, 'warn', () => 'Everything stopped'],
+      [/error|stuck|not (found|learned)|no (parked|engine|cars|page|results)|cancelled|could not|reload|restart|holding/i, 'warn'],
+      [/^(DONE|race finished|Race \d+\/\d+ done)/i, 'good']
+    ];
+    function bayText(key) { return key ? 'Bay ' + (bayNums[key] || key.slice(2)) + ': ' : ''; }
+    function logEntry(raw) {
+      for (const [re, kind, text] of LOG_RULES) {
+        const m = raw.match(re);
+        if (!m) continue;
+        if (!kind) return null;
+        return { kind, text: text ? text(m) : raw.charAt(0).toUpperCase() + raw.slice(1) };
+      }
+      return { kind: 'info', text: raw.charAt(0).toUpperCase() + raw.slice(1) };
+    }
     function log(msg) {
-      // One aligned row per entry: fixed-width 24h timestamp column (muted),
-      // message column left-aligned; wrapped lines stay under the message.
-      const d = new Date();
-      const p2 = function (n) { return String(n).padStart(2, '0'); };
+      const raw = String(msg);
+      const entry = logEntry(raw);
+      if (!entry) return;
+      const top = logEl.firstChild;
+      // Repeats become a count.
+      const repeat = top && top.dataset.text === entry.text;
+      const count = repeat ? Number(top.dataset.count) + 1 : 1;
+      if (repeat) top.remove();
       const line = document.createElement('div');
       line.className = 'ct-log-line';
+      line.dataset.kind = entry.kind;
+      line.dataset.text = entry.text;
+      line.dataset.count = count;
+      line.title = raw;
       const tm = document.createElement('span');
       tm.className = 'ct-log-time';
-      tm.textContent = '[' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + ']';
+      tm.textContent = new Date().toLocaleTimeString('en-GB');
       const tx = document.createElement('span');
-      tx.textContent = msg;
-      line.appendChild(tm);
-      line.appendChild(tx);
-      logEl.insertBefore(line, logEl.firstChild);
-      while (logEl.children.length && logEl.textContent.length > 2000) logEl.removeChild(logEl.lastChild);
+      tx.textContent = entry.text + (count > 1 ? ' \u00d7' + count : '');
+      line.append(tm, tx);
+      logEl.prepend(line);
+      while (logEl.children.length > 60) logEl.lastChild.remove();
     }
 
     // --- Job dropdown: sort + payout info ---
@@ -417,45 +570,257 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       else arr.sort(function (a, b) { return ctPerMin(b) - ctPerMin(a); }); // bestpay default
       return arr;
     }
-    function updateJobInfo() {
-      const el = host.querySelector('#ct-jobinfo');
-      const j = ctJobById(host.querySelector('#ct-job').value);
-      if (!j || !el) return;
-      const net = ctNet(j), perMin = ctPerMin(j);
-      el.textContent =
-        j[1] + (ctIsLocked(j) ? '  Locked' : '  Available') + '\n' +
-        'Payout $' + j[3].toLocaleString() + ' • Cost $' + j[4].toLocaleString() + ' • Net $' + net.toLocaleString() + '\n' +
-        'Time ' + ctFmtTime(j[2]) + ' • XP ' + j[5] + ' (' + ctXpPerMin(j).toFixed(2) + '/min)\n' +
-        '$' + perMin.toFixed(2) + '/min • $' + Math.round(perMin * 60).toLocaleString() + '/hour\n' +
-        'Unlocks at player Lv ' + j[6] + ' (you: Lv ' + ctPlayerLevel + ')';
+    function jobLabel(j, mode) {
+      let metric = '';
+      if (mode === 'bestpay') metric = '$' + ctPerMin(j).toFixed(2) + '/min';
+      if (mode === 'xp') metric = ctXpPerMin(j).toFixed(2) + ' XP/min';
+      if (mode === 'fastest') metric = ctFmtTime(j[2]);
+      if (mode === 'payout') metric = '$' + ctNet(j).toLocaleString() + ' net';
+      if (mode === 'unlock') metric = 'Lv ' + j[6];
+      const lock = mode === 'unlock' ? ' · Locked' : ' · Lv' + j[6];
+      return j[1] + (metric ? ' — ' + metric : '') + (ctIsLocked(j) ? lock : '');
     }
-    function populateJobs(keepId) {
-      const sel = host.querySelector('#ct-job');
-      const mode = host.querySelector('#ct-sort').value;
-      const prev = keepId || sel.value;
-      sel.innerHTML = '';
-      sortedJobs(mode).forEach(function (j) {
-        const opt = document.createElement('option');
-        opt.value = String(j[0]);
-        opt.textContent = j[1] + (mode === 'xp' ? ' — ' + ctXpPerMin(j).toFixed(2) + ' XP/min' : ' — $' + ctPerMin(j).toFixed(2) + '/min') + (ctIsLocked(j) ? ' · Lv' + j[6] : '');
-        sel.appendChild(opt);
+    const splitColors = ['#7dd3fc', '#fbbf24', '#6ee7b7', '#fda4af', '#c4b5fd'];
+    function equalShares(n) {
+      return Array.from({length:n}, (_,i) => Math.floor(100/n) + Number(i < 100%n));
+    }
+    function splitControl(panel, ids, shares, outputs) {
+      const track = document.createElement('div');
+      track.className = 'ct-split';
+      panel.append(track);
+      const boundaries = [];
+      function paint() {
+        let end = 0;
+        const stops = shares.map((share, i) => {
+          const start = end;
+          end += share;
+          outputs[i].textContent = share + '%';
+          if (i < shares.length - 1) {
+            boundaries[i] = end;
+            const dot = track.children[i];
+            dot.style.left = end + '%';
+            dot.setAttribute('aria-valuemin', start + 1);
+            dot.setAttribute('aria-valuemax', end + shares[i+1] - 1);
+            dot.setAttribute('aria-valuenow', end);
+            dot.setAttribute('aria-valuetext', share + '% / ' + shares[i+1] + '%');
+          }
+          return splitColors[i] + ' ' + start + '% ' + end + '%';
+        });
+        panel.parentElement.style.setProperty('--split', 'linear-gradient(to right,' + stops.join(',') + ')');
+      }
+      ids.slice(0,-1).forEach((id,i) => {
+        const dot = document.createElement('span');
+        dot.className = 'ct-dot';
+        dot.tabIndex = 0;
+        dot.setAttribute('role','slider');
+        dot.setAttribute('aria-label', ctJobById(id)[1] + ' / ' + ctJobById(ids[i+1])[1]);
+        function move(value) {
+          const delta = Math.max(1 - shares[i], Math.min(shares[i+1] - 1, value - boundaries[i]));
+          shares[i] += delta;
+          shares[i+1] -= delta;
+          paint();
+        }
+        dot.onpointerdown = e => {
+          if (e.button !== 0) return;
+          dot.setPointerCapture(e.pointerId);
+          dot.focus({preventScroll:true});
+        };
+        dot.onpointermove = e => {
+          if (!dot.hasPointerCapture(e.pointerId)) return;
+          const rect = track.getBoundingClientRect();
+          if (rect.width) move(Math.round((e.clientX - rect.left) * 100 / rect.width));
+        };
+        dot.onlostpointercapture = saveBayJobs;
+        dot.onkeydown = e => {
+          const steps = {ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1, Home:-100, End:100};
+          if (!Object.hasOwn(steps,e.key)) return;
+          e.preventDefault();
+          move(boundaries[i] + steps[e.key]);
+          saveBayJobs();
+        };
+        track.append(dot);
       });
-      if (prev && ctJobById(prev)) sel.value = String(prev);
-      updateJobInfo();
+      paint();
+      if (ids.length < 2) return;
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'ct-equal';
+      reset.textContent = 'Equal split';
+      reset.onclick = () => {
+        shares.splice(0, shares.length, ...equalShares(ids.length));
+        paint();
+        saveBayJobs();
+      };
+      panel.append(reset);
+    }
+    function renderPool(sel) {
+      const panel = sel.nextElementSibling;
+      const key = sel.dataset.bayKey;
+      const mode = host.querySelector('#ct-sort').value;
+      const {ids, shares} = poolFor(key);
+      const summary = document.createElement('summary');
+      const choices = document.createElement('div');
+      choices.className = 'ct-choices';
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.placeholder = 'Search jobs';
+      search.setAttribute('aria-label', 'Search jobs for Bay ' + sel.dataset.number);
+      const empty = document.createElement('span');
+      empty.textContent = 'No matching jobs';
+      empty.hidden = true;
+      search.oninput = () => {
+        const query = search.value.trim().toLowerCase();
+        let found = false;
+        for (const label of choices.children) {
+          const match = label.textContent.toLowerCase().includes(query);
+          label.style.display = match ? '' : 'none';
+          if (match) found = true;
+        }
+        empty.hidden = found;
+        choices.scrollTop = 0;
+      };
+      sel.replaceChildren(summary, search, choices, empty);
+      const jobs = sortedJobs(mode);
+      function refresh() {
+        summary.textContent = ids.length === 1 ? jobLabel(ctJobById(ids[0]), mode) : ids.length + ' jobs \u00b7 ' + ids.map(id => ctJobById(id)[1]).join(', ');
+        summary.title = summary.textContent;
+        for (const cb of choices.querySelectorAll('input')) {
+          cb.checked = ids.includes(cb.value);
+          cb.disabled = cb.checked ? ids.length === 1 : ids.length >= 5 || ctIsLocked(ctJobById(cb.value));
+          cb.parentElement.title = cb.checked && cb.disabled ? 'Select another job before removing this one' : '';
+        }
+        panel.replaceChildren();
+        panel.parentElement.style.removeProperty('--split');
+        if (ids.length < 2) return;
+        const outputs = ids.map((id,i) => {
+          const row = document.createElement('div');
+          row.className = 'ct-share';
+          row.style.borderLeft = '4px solid ' + splitColors[i];
+          const output = document.createElement('strong');
+          output.style.color = splitColors[i];
+          row.append(ctJobById(id)[1], output);
+          panel.append(row);
+          return output;
+        });
+        splitControl(panel, ids, shares, outputs);
+      }
+      for (const job of jobs) {
+        const label = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = String(job[0]);
+        cb.onchange = () => {
+          if (cb.checked) ids.push(cb.value);
+          else ids.splice(ids.indexOf(cb.value), 1);
+          shares.splice(0, shares.length, ...equalShares(ids.length));
+          ctBayJobs[key] = ids.length === 1 ? ids[0] : 'random';
+          refresh();
+          saveBayJobs();
+        };
+        label.append(cb, jobLabel(job, mode));
+        choices.append(label);
+      }
+      refresh();
     }
     function saveJobPrefs() {
-      try { localStorage.setItem('ctAutoJobPrefs', JSON.stringify({ jobId: host.querySelector('#ct-job').value, sort: host.querySelector('#ct-sort').value })); } catch (e) {}
+      try {
+        localStorage.setItem('ctAutoJobPrefs', JSON.stringify({
+          jobId: initialJobId,
+          sort: host.querySelector('#ct-sort').value,
+          initialPool
+        }));
+      } catch (e) {}
     }
-    host.querySelector('#ct-job').addEventListener('change', function () { updateJobInfo(); saveJobPrefs(); });
-    host.querySelector('#ct-sort').addEventListener('change', function () { populateJobs(); saveJobPrefs(); log('Jobs sorted by: ' + host.querySelector('#ct-sort').selectedOptions[0].textContent); });
-    // Restore saved job/sort (default: Fuzzy Dice — best pay/min unlocked)
+    // Previously unassigned bays retain the saved job.
     let initialJobId = '2';
+    let savedPrefs = {};
     try {
-      const prefs = JSON.parse(localStorage.getItem('ctAutoJobPrefs') || '{}');
-      if (prefs.sort) host.querySelector('#ct-sort').value = prefs.sort;
-      if (prefs.jobId && ctJobById(prefs.jobId)) initialJobId = String(prefs.jobId);
+      savedPrefs = JSON.parse(localStorage.getItem('ctAutoJobPrefs') || '{}');
+      if (savedPrefs.sort) host.querySelector('#ct-sort').value = savedPrefs.sort;
+      if (savedPrefs.jobId && ctJobById(savedPrefs.jobId)) initialJobId = String(savedPrefs.jobId);
     } catch (e) {}
-    populateJobs(initialJobId);
+    // Use the old shared selection only to seed new Random lists.
+    const cleanPool = list => Array.isArray(list) ? [...new Set(list.map(String).filter(ctJobById))].slice(0,5) : [];
+    const initialPool = cleanPool(savedPrefs?.initialPool || savedPrefs?.randomJobs);
+    const bayPools = Object.create(null);
+    function restorePool(saved) {
+      const ids = cleanPool(Array.isArray(saved) ? saved : saved?.ids);
+      const shares = saved?.shares;
+      if (Array.isArray(shares) && shares.length === ids.length && shares.every(n => Number.isInteger(n) && n > 0)
+          && shares.reduce((a,b) => a+b,0) === 100) return {ids,shares};
+      return {ids, shares:equalShares(ids.length)};
+    }
+    function poolFor(key) {
+      const mode = ctBayJobs[key] || initialJobId;
+      if (mode !== 'random') return bayPools[key] = restorePool([mode]);
+      if (!bayPools[key]) bayPools[key] = restorePool(initialPool);
+      if (!bayPools[key].ids.length) bayPools[key] = restorePool([initialJobId]);
+      return bayPools[key];
+    }
+    const baysEl = host.querySelector('#ct-bays');
+    const ctBayJobs = Object.create(null);
+    try {
+      for (const [key, id] of Object.entries(JSON.parse(localStorage.getItem('ctBayJobs') || '{}'))) {
+        if (/^(h:.+|n:\d+)$/.test(key) && (id === 'random' || ctJobById(id))) ctBayJobs[key] = String(id);
+      }
+      for (const [key, list] of Object.entries(JSON.parse(localStorage.getItem('ctBayPools') || '{}'))) {
+        bayPools[key] = restorePool(list);
+      }
+    } catch (e) {}
+    const ctBayKey = b => b.h != null ? 'h:' + b.h : 'n:' + b.bay;
+    const ctBayJobsPayload = () => Object.fromEntries(Object.entries(ctBayJobs).map(
+      ([key, mode]) => [key, mode === 'random' ? poolFor(key) : mode]
+    ));
+    function saveBayJobs() {
+      try {
+        localStorage.setItem('ctBayJobs', JSON.stringify(ctBayJobs));
+        localStorage.setItem('ctBayPools', JSON.stringify(bayPools));
+      } catch (e) { log('Could not save bay preferences.'); }
+      syncJobs();
+    }
+    async function syncJobs() {
+      try {
+        const res = await chrome.runtime.sendMessage({
+          type: 'bayJobs', job: initialJobId, bayJobs: ctBayJobsPayload()
+        });
+        if (!res || !res.ok) log('Restart jobs to apply your choices.');
+      } catch (e) { log('Reload the game tab to apply your choices.'); }
+    }
+    // One bay is open at a time (shared details name); keep it in view.
+    baysEl.addEventListener('toggle', e => {
+      if (e.target.open) e.target.parentElement.scrollIntoView({ block: 'nearest' });
+    }, true);
+    function updateBayOptions(sel) {
+      const mode = host.querySelector('#ct-sort').value;
+      const revision = mode + ':' + ctPlayerLevel;
+      if (sel.dataset.options === revision || sel === document.activeElement) return;
+      sel.dataset.options = revision;
+      renderPool(sel);
+    }
+    host.querySelector('#ct-sort').addEventListener('change', () => {
+      saveJobPrefs();
+      baysEl.querySelectorAll('.ct-bay-job').forEach(updateBayOptions);
+    });
+    function renderBays(list) {
+      if (!list || !list.length) return;
+      list.forEach(b => { bayNums[ctBayKey(b)] = b.bay; });
+      const rows = baysEl.children;
+      if (rows.length !== list.length || list.some((b,i) => rows[i].dataset.bayKey !== ctBayKey(b))) {
+        // Defer structural changes until the user finishes choosing a job.
+        if (baysEl.contains(document.activeElement)) return;
+        baysEl.innerHTML = list.map(b => {
+          const key = ctEsc(ctBayKey(b));
+          const num = ctEsc(b.bay);
+          return `<div class="ct-bay" data-bay-key="${key}"><span class="ct-bay-label">Bay ${num}</span><span class="ct-state"></span><details name="ct-bay-jobs" class="ct-bay-job" data-number="${num}" data-bay-key="${key}" aria-label="Jobs for Bay ${num}"></details><div class="ct-shares"></div></div>`;
+        }).join('');
+      }
+      list.forEach((b,i) => {
+        const [,label,sel] = rows[i].children;
+        label.dataset.state = b.state;
+        label.textContent = b.label;
+        updateBayOptions(sel);
+      });
+    }
 
     // --- Race autoplay (engine tracks the shift point live per gear in MAIN world) ---
     const raceBtn = host.querySelector('#ct-race-btn');
@@ -663,7 +1028,8 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     let autoRunning = false;
     function setRunBtn(running) {
       autoRunning = !!running;
-      runBtn.innerHTML = running ? ICO.squareL + 'Stop' : ICO.playL + 'Start';
+      statusEl.dataset.running = String(autoRunning);
+      runBtn.innerHTML = running ? ICO.squareL + 'Stop Jobs' : ICO.playL + 'Start Jobs';
       runBtn.style.background = running ? 'var(--destructive)' : 'var(--primary)';
       runBtn.style.color = running ? '#fff' : 'var(--primary-foreground)';
     }
@@ -678,14 +1044,12 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         } catch (e) { log('Stop error: ' + e); }
         return;
       }
-      const job = host.querySelector('#ct-job').value;
       const workers = parseInt(host.querySelector('#ct-workers').value, 10) || 0;
       saveWorkers();
-      const selJob = ctJobById(job);
-      log('Starting: ' + (selJob ? selJob[1] + ' (id ' + job + ')' : job) + ' (workers=' + workers + ')');
+      log('Starting work bay jobs (workers=' + workers + ')');
       try {
         const iv = ctIntervalMs();
-        await chrome.runtime.sendMessage({ type: 'run', job: job, workerCount: workers, intervalMs: iv.min, maxIntervalMs: iv.max });
+        await chrome.runtime.sendMessage({ type: 'run', job: initialJobId, workerCount: workers, intervalMs: iv.min, maxIntervalMs: iv.max, bayJobs: ctBayJobsPayload() });
         setRunBtn(true);
         log('Start message sent');
         refreshStatus(); // auto-scan work bays right away (engine ticks immediately at start)
@@ -693,7 +1057,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       } catch (e) { log('Start error: ' + e); }
     });
 
-    // Single small emergency stop (bottom-right of the terminal box): kills
+    // Shared emergency stop in the activity header stops
     // BOTH job automation and race autoplay (race stop also closes the
     // car-picker popup and cancels any pending race repeat).
     function emergencyStopAll() {
@@ -719,6 +1083,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       try { collapsed = localStorage.getItem(storeKey) === '1'; } catch (e) {}
       const apply = function () {
         boxEl.style.display = collapsed ? 'none' : '';
+        btn.setAttribute('aria-expanded', String(!collapsed));
         btn.innerHTML = collapsed ? ICO.chevronRight : ICO.chevronDown;
         btn.title = (collapsed ? 'Show ' : 'Hide ') + labelName;
       };
@@ -729,7 +1094,6 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         try { localStorage.setItem(storeKey, collapsed ? '1' : '0'); } catch (e) {}
       });
     }
-    wireCollapsible('#ct-jobinfo-toggle', host.querySelector('#ct-jobinfo'), 'ctJobInfoCollapsed', 'job info');
     wireCollapsible('#ct-bays-toggle', host.querySelector('#ct-bays'), 'ctBaysCollapsed', 'work bays');
     function refreshStatus() {
       try {
@@ -738,7 +1102,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
             setRunBtn(false);
             statusEl.textContent = 'No engine in this tab';
             const baysEl0 = host.querySelector('#ct-bays');
-            if (baysEl0) baysEl0.textContent = 'No engine in this tab —\nreload the extension + game tab.';
+            if (!baysEl.children.length) baysEl0.textContent = 'No engine in this tab —\nreload the extension + game tab.';
             return;
           }
           const s = res.status;
@@ -747,24 +1111,15 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
           // Live player level (from engine menu scan) -> refresh lock markers/info
           if (s.playerLevel && s.playerLevel !== ctPlayerLevel) {
             ctPlayerLevel = s.playerLevel;
-            populateJobs();
           }
           // Work bay status section
-          const baysEl = host.querySelector('#ct-bays');
-          if (baysEl) {
-            if (s.baysDetailed && s.baysDetailed.length) {
-              const bayIcons = { 0: ICO.square, 1: ICO.wrench, 2: ICO.lock, 3: ICO.circleCheck, 4: ICO.circleX };
-              baysEl.innerHTML = s.baysDetailed.map(function (b) {
-                return '<div class="ct-bay"><span style="color:var(--muted-foreground);display:inline-flex">' + (bayIcons[b.state] || ICO.circleHelp) + '</span><span>Bay ' + b.bay + ': ' + ctEsc(b.label) + '</span></div>';
-              }).join('');
-            } else if (s.bays && s.bays.length) {
-              baysEl.textContent = s.bays.map(function (st, i) { return 'Bay ' + (i + 1) + ': state ' + st; }).join('\n');
-            }
-          }
+          renderBays(s.baysDetailed);
           if (s.action && s.action !== (statusEl.dataset.lastAction || '')) {
             log(s.action);
             statusEl.dataset.lastAction = s.action;
           }
+          // Current random interval, shown beside the log title.
+          host.querySelector('#ct-next').textContent = s.running && s.nextDelayMs ? 'Interval ' + (s.nextDelayMs / 1000).toFixed(1) + ' sec' : '';
         });
       } catch (e) {}
     }

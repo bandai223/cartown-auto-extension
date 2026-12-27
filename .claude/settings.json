@@ -1,0 +1,10 @@
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://api.inferway.ai/v1",
+    "ANTHROPIC_AUTH_TOKEN": "inferway_live_d704155f237cb6b2_TZ8v8h5kjCmeoOZT4ux58_TqeGvAAwwDRKISkItv0CU",
+    "ANTHROPIC_MODEL": "qwen/qwen4-35b-a3b-uncensored",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "qwen/qwen4-35b-a3b-uncensored",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "qwen/qwen4-35b-a3b-uncensored",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "qwen/qwen4-35b-a3b-uncensored"
+  }
+}

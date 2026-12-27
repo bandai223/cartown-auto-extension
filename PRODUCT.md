@@ -49,7 +49,7 @@ Car Town Auto combines service-job automation and race autoplay in one extension
 
 ### Durable technical constraints
 
-- **Trusted input is required:** game-sensitive controls that reject synthetic clicks, including Service Menu Start actions, must continue to use the browser debugger's trusted input path.
+- **Debugger input is opt-in:** job clicks are sent to the game canvas like race clicks, so the browser's debugging banner does not appear. The Backup clicks setting restores the debugger's trusted input if the game ignores canvas clicks.
 - The extension is restricted to the Car Town game origin and requires permissions for scripting, active-tab access, local storage, and the browser debugger.
 - Game internals may change between releases. The engine therefore favors structural and positional identification over volatile instance names.
 - No additional accessibility standard or broader future task coverage has been established.

@@ -12,8 +12,33 @@
 // Bay states: WorkBayFloorObj._stateType 0=empty, 1=Car Wash running,
 //             2=other long job, 3=ready to collect (coin icon),
 //             4=expired/spoiled job — click to collect, then bay is empty.
-window.__ctEngineVer = '3.12.0';
+window.__ctEngineVer = '3.21.0';
+window.__ctBayJobs = window.__ctBayJobs || {};
+window.__ctSetBayJobs = function (map, defaultJob) {
+  // Worker task IDs in the overlay's CT_JOBS catalog.
+  const ids = new Set('2 4 5 10 11 12 13 14 15 16 17 18 19 20 21 23 24 25 26 27 28 29 31 32 33 35 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 fuzzy carwash'.split(' '));
+  const valid = id => (typeof id === 'string' || typeof id === 'number') && ids.has(String(id));
+  const jobs = {};
+  const splits = {};
+  for (const [key, value] of Object.entries(map || {})) {
+    if (!/^(h:.+|n:\d+)$/.test(key)) continue;
+    const list = Array.isArray(value) ? value : value?.ids;
+    if (Array.isArray(list)) {
+      const pool = [...new Set(list.filter(valid).map(String))].slice(0, 5);
+      if (pool.length) jobs[key] = pool;
+      const shares = value.shares;
+      if (Array.isArray(shares) && list.length === pool.length && shares.length === pool.length &&
+          shares.every(n => Number.isInteger(n) && n > 0) && shares.reduce((a,b) => a+b, 0) === 100) {
+        splits[key] = shares.slice();
+      }
+    } else if (valid(value)) jobs[key] = value;
+  }
+  window.__ctBayJobs = jobs;
+  window.__ctBaySplits = splits;
+  if (valid(defaultJob)) window.__ctDefaultJob = defaultJob;
+};
 window.__ctAutoStop = function () {
+  window.__ctPendingBay = null;
   if (window.__ctAutoTimer) clearInterval(window.__ctAutoTimer);
   window.__ctAutoTimer = null;
   window.__ctSetJobInterval = null;
@@ -28,15 +53,36 @@ window.__ctAutoStop = function () {
 // Page-side loop (MAIN world): survives extension reloads/orphaned content scripts.
 // Trusted-click requests are bridged to the content script via a DOM event + dataset.
 window.__ctAutoRun = function (job, workerCount, intervalMs, maxIntervalMs) {
+  window.__ctPendingBay = null;
+  window.__ctDefaultJob = job;
   if (window.__ctAutoTimer) clearInterval(window.__ctAutoTimer);
   window.__ctCollectSince = {};
   // Session tally for the toolbar badge: money/XP added by auto jobs since
   // this Start, plus the coin-balance baseline for the net-delta fallback.
   window.__ctSession = { coins: 0, xp: 0, known: false };
   window.__ctCoinsBase = null;
+  let lastDoTick = 0;
+  let clickRepeats = 0, lastClickAction = '';
   const doTick = function () {
-    const st = window.__ctAutoTick(job, workerCount);
-    if (st && st.click) {
+    // Debounce: the visibility handler and the scheduled tick can land within
+    // ms of each other; two clicks back-to-back make the 2nd one hit the bay
+    // and open its menu ("work in progress") instead of the intended target.
+    const nowD = Date.now();
+    if (nowD - lastDoTick < 1200) return;
+    lastDoTick = nowD;
+    const st = window.__ctAutoTick(window.__ctDefaultJob, workerCount);
+    if (!st || !st.click) { clickRepeats = 0; lastClickAction = ''; return; }
+    // Default: press the game canvas directly (same method as the race buttons).
+    // The debugger path shows a browser-wide banner, so it is opt-in only.
+    if (document.documentElement.dataset.ctBackup !== '1') {
+      const canvas = document.querySelector('canvas');
+      const opts = { bubbles: true, cancelable: true, clientX: st.click.x, clientY: st.click.y, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0 };
+      canvas.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ buttons: 1 }, opts)));
+      canvas.dispatchEvent(new PointerEvent('pointerup', Object.assign({ buttons: 0 }, opts)));
+      clickRepeats = st.action === lastClickAction ? clickRepeats + 1 : 1;
+      lastClickAction = st.action;
+      if (clickRepeats >= 3) st.action = 'Could not press the game button. Turn on Backup clicks in the Jobs tab.';
+    } else {
       const payload = JSON.stringify({ x: st.click.x, y: st.click.y, t: Date.now() });
       try {
         document.documentElement.setAttribute('data-ct-click', payload);
@@ -52,6 +98,7 @@ window.__ctAutoRun = function (job, workerCount, intervalMs, maxIntervalMs) {
     const hi = Math.max(lo, Number(maxMs) || lo);
     const schedule = function () {
       const delay = lo + Math.floor(Math.random() * (hi - lo + 1));
+      window.__ctLastDelayMs = delay; // exposed on status so the overlay can log each random interval
       window.__ctAutoTimer = setTimeout(function () { doTick(); schedule(); }, delay);
     };
     schedule();
@@ -71,7 +118,7 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
   workerCount = parseInt(workerCount, 10) || 0; // 0 = unlimited
   const prevStatus = window.__ctAutoStatus || null;
   const root = (window.__ctPlayerState || {}).stage;
-  const status = { running: true, job: job, workerCount: workerCount, activeJobs: 0, last: Date.now(), action: 'idle', bays: [], baysDetailed: [], ready: [], coins: '', coinsNow: null, coinsDelta: null, sessionCoins: 0, sessionXp: 0, sessionKnown: false, click: null, playerLevel: window.__ctAutoPlayerLevel || null, lockedJobs: {} };
+  const status = { running: true, job: job, workerCount: workerCount, activeJobs: 0, last: Date.now(), action: 'idle', bays: [], baysDetailed: [], ready: [], coins: '', coinsNow: null, coinsDelta: null, sessionCoins: 0, sessionXp: 0, sessionKnown: false, click: null, playerLevel: window.__ctAutoPlayerLevel || null, lockedJobs: {}, nextDelayMs: window.__ctLastDelayMs || null };
   window.__ctAutoStatus = status;
   if (!root) { status.action = 'no game stage found'; return status; }
 
@@ -201,6 +248,18 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
     return status;
   }
 
+  function bayKeyOf(b) {
+    return b.h != null ? 'h:' + b.h : 'n:' + (bays.indexOf(b) + 1);
+  }
+  if (!bays.length && window.__ctPendingBay) {
+    status.action = 'Waiting for work bays to reload';
+    return status;
+  }
+  if ((serviceMenuHead && window.__ctPendingMenu && serviceMenuHead !== window.__ctPendingMenu) ||
+      !bays.some(b => b.state === 0 && bayKeyOf(b) === window.__ctPendingBay)) {
+    window.__ctPendingBay = null;
+  }
+  window.__ctPendingMenu = window.__ctPendingBay ? serviceMenuHead : null;
   function clickObj(o) {
     for (const t of ['mousedown', 'mouseup', 'click']) {
       try { o.dispatchEvent(new MouseEvent(t, true, false, 0, 0)); } catch (e) {}
@@ -305,7 +364,35 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
   //    job may be 'fuzzy' (id 2), 'carwash' (id 4), or a workerTaskID from the overlay dropdown.
   //    If that job's card is scrolled off-screen, first click its page dot.
   //    Respect the user's available-worker limit: never exceed it.
-  const targetId = (job === 'fuzzy') ? 2 : (job === 'carwash') ? 4 : (/^\d+$/.test(String(job)) ? parseInt(job, 10) : null);
+  const emptyBay = bays.find(b => b.state === 0);
+  const key = menuOpen ? window.__ctPendingBay : emptyBay && bayKeyOf(emptyBay);
+  const override = key && window.__ctBayJobs[key];
+  const toId = s => s === 'fuzzy' ? 2 : s === 'carwash' ? 4 : Number(s);
+  let selected = override || job;
+  if (Array.isArray(override)) {
+    // Draw once per menu, keeping the same target through carousel navigation.
+    selected = null;
+    if (menuOpen) {
+      const available = override.filter(id => jobCards.some(c => c.id === toId(id) && !c.locked));
+      if (!available.length) {
+        status.action = 'No selected jobs available for this bay. Check job locks or edit its list.';
+        return status;
+      }
+      const shares = window.__ctBaySplits?.[key];
+      const signature = JSON.stringify([key, override, shares]);
+      const pick = window.__ctBayPick;
+      if (pick && pick.signature === signature && available.includes(pick.id)) selected = pick.id;
+      else {
+        const weight = id => shares ? shares[override.indexOf(id)] : 1;
+        const total = available.reduce((sum,id) => sum + weight(id), 0);
+        let draw = Math.random() * total;
+        selected = available.find(id => (draw -= weight(id)) < 0);
+      }
+      window.__ctBayPick = { signature, id: selected };
+    }
+  } else window.__ctBayPick = null;
+  status.job = selected;
+  const targetId = selected == null ? null : toId(selected);
   const card = targetId != null ? jobCards.find(function (c) { return c.id === targetId; }) : null;
   if (menuOpen && card && card.locked) {
     status.action = 'selected job "' + card.title + '" is locked (unlock Lv ' + card.minLevel + ') — pick an unlocked job';
@@ -318,7 +405,7 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
   if (menuOpen && card) {
     if (card.start && card.start.x >= 0 && card.start.x <= 760 && card.start.y >= 0 && card.start.y <= 700) {
       status.click = toClient(card.start.x, card.start.y);
-      status.action = 'requesting trusted click on ' + card.title + ' Start at ' + status.click.x + ',' + status.click.y;
+      status.action = 'requesting trusted click on ' + card.title + ' Start at ' + status.click.x + ',' + status.click.y + (key ? ' for bay ' + key : '');
       return status;
     }
     const dot = pageDots[card.page];
@@ -330,16 +417,20 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
     status.action = card.title + ' Start is off-screen and page dots not found';
     return status;
   }
-  if (menuOpen && starts.length) {
-    const s = starts[(job === 'fuzzy') ? 0 : 1] || starts[0];
+  if (menuOpen && override) {
+    status.action = 'Waiting for assigned job ' + selected + ' in the Service Menu';
+    return status;
+  }
+  if (menuOpen && starts.length && (targetId === 2 || targetId === 4) && !jobCards.length) {
+    const s = starts[targetId === 2 ? 0 : 1];
+    if (!s) return status;
     status.click = toClient(s.x, s.y);
-    status.action = 'requesting trusted click on ' + (job === 'fuzzy' ? 'Fuzzy Dice' : 'Car Wash') + ' Start (fallback) at ' + status.click.x + ',' + status.click.y;
+    status.action = 'requesting trusted click on ' + (targetId === 2 ? 'Fuzzy Dice' : 'Car Wash') + ' Start (fallback) at ' + status.click.x + ',' + status.click.y;
     return status;
   }
 
   // 5) Empty bay: open the Service Menu via bay dispatch (verified works),
   //    unless the available-worker limit is already reached OR menu is already open.
-  const emptyBay = bays.find(function (b) { return b.state === 0; });
   if (card && card.locked) {
     status.action = 'selected job "' + card.title + '" is locked (unlock Lv ' + card.minLevel + ') — pick an unlocked job';
     return status;
@@ -353,6 +444,9 @@ window.__ctAutoTick = function (job, workerCount, scanOnly) {
     return status;
   }
   if (emptyBay) {
+    window.__ctBayPick = null;
+    window.__ctPendingMenu = null;
+    window.__ctPendingBay = bayKeyOf(emptyBay);
     clickObj(emptyBay.obj);
     status.action = 'opened Service Menu on empty bay h=' + emptyBay.h;
     return status;
