@@ -112,17 +112,18 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     const host = document.createElement('div');
     host.id = 'ct-auto-overlay';
     host.style.cssText = `
-      position: fixed; top: 60px; left: 20px; z-index: 2147483647;
+      position: fixed; inset: 0 auto auto 0; margin:0; transition:none!important; z-index: 2147483647;
       font-family: 'Geist', system-ui, -apple-system, sans-serif; font-size: 12px; font-weight: 400; line-height: 1.5;
       pointer-events: auto; user-select: none; color-scheme: dark; text-align: left;
-      width: min(420px, 100vw - 40px);
+      width: min(clamp(420px, 29vw, 480px), 100vw - 16px);
+      box-sizing:border-box; container-type:inline-size;
       /* shadcn/ui dark-neutral theme tokens (ui.shadcn.com/docs/theming), */
       /* translated to vanilla CSS — components below reference these vars. */
       --background: oklch(0.145 0 0); --foreground: oklch(0.985 0 0);
       --card: oklch(0.205 0 0); --card-foreground: oklch(0.985 0 0);
       --primary: oklch(0.922 0 0); --primary-foreground: oklch(0.205 0 0);
       --secondary: oklch(0.269 0 0); --secondary-foreground: oklch(0.985 0 0);
-      --muted: oklch(0.269 0 0); --muted-foreground: oklch(0.708 0 0);
+      --muted: oklch(0.269 0 0); --muted-foreground: oklch(0.752 0 0);
       --accent: oklch(0.269 0 0); --accent-foreground: oklch(0.985 0 0);
       --destructive: oklch(0.577 0.245 27.325); /* deeper red (dark-theme default 0.704 0.191 22.216 reads coral) */
       --border: oklch(1 0 0 / 10%); --input: oklch(1 0 0 / 15%); --ring: oklch(0.556 0 0);
@@ -188,10 +189,10 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
             <input type="number" id="ct-job-interval-max" min="1" max="600" value="15" aria-label="Maximum job interval in seconds">
             <span>sec</span>
           </div>
-          <div class="ct-field">
+          <div class="ct-field ct-backup">
             <label for="ct-backup-clicks">Backup clicks</label>
             <input type="checkbox" id="ct-backup-clicks">
-            <span>Only if jobs won't start. Shows the debugging banner.</span>
+            <span>Use if jobs won’t start. Shows the debugger banner.</span>
           </div>
           <button class="ct-action" id="ct-startstop">${ICO.playL}Start Jobs</button>
         </div>
@@ -227,10 +228,10 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
               <option value="aero-dark">Windows 7 Aero — Dark</option>
             </select>
           </div>
-          <div id="ct-glass-row" hidden>
+          <div class="ct-field" id="ct-glass-row" hidden>
             <label for="ct-glass">Glass transparency</label>
-            <output id="ct-glass-value" for="ct-glass"></output>
             <input type="range" id="ct-glass" min="0" max="100" value="65">
+            <output id="ct-glass-value" for="ct-glass"></output>
           </div>
         </div>
         <div class="ct-section ct-activity">
@@ -241,6 +242,9 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         </div>
         <div id="ct-log" role="log" aria-label="Activity log"></div>
       </div>
+      <button type="button" id="ct-resize" aria-label="Resize panel with arrow keys, Enter for automatic size" title="Drag to resize · Double-click to reset">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M7 14 14 7M12 14 14 12" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
     `;
     // Bundled Geist variable font (fonts/Geist-Variable.woff2, web-accessible).
     try {
@@ -266,7 +270,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         "#ct-auto-overlay select { appearance: none; -webkit-appearance: none; padding-right: 30px !important; background-image: url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>\") !important; background-repeat: no-repeat !important; background-position: right 8px center !important; background-size: 14px !important; }\n" +
         `
         #ct-auto-panel { max-height:var(--panel-height); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
-        #ct-auto-status { font-size:11px; color:var(--muted-foreground); }
+        #ct-auto-status { font-size:12px; color:var(--muted-foreground); }
         #ct-auto-status::before { content:"Jobs: "; }
         #ct-auto-status[data-running=true] { color:#86dfb5; }
         #ct-auto-panel .ct-field, #ct-auto-panel .ct-section, #ct-auto-panel .ct-race-actions {
@@ -311,11 +315,12 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         "#ct-auto-overlay button .ct-ico { vertical-align: middle; }\n" +
         "#ct-auto-panel [role=tab] { flex:1; padding:6px; font-size:12px; cursor:pointer; border:none; border-radius:var(--radius-sm); background:transparent; color:var(--muted-foreground); }\n" +
         "#ct-auto-panel [aria-selected=true] { background:var(--secondary); color:var(--secondary-foreground); }\n" +
-        "#ct-bays { max-height:clamp(200px,45vh,420px); overflow:auto; scrollbar-width:thin; margin-bottom:14px; background:var(--background); border:1px solid var(--border); border-radius:var(--radius-md); }\n" +
+        "#ct-bays { --bay-w1:54px; --bay-w2:72px; max-height:clamp(200px,45vh,420px); overflow:auto; scrollbar-width:thin; margin-bottom:14px; background:var(--background); border:1px solid var(--border); border-radius:var(--radius-md); }\n" +
+        "@media(max-width:360px) { #ct-bays { --bay-w1:44px; --bay-w2:58px; } }\n" +
         "#ct-bays details { grid-area:1/1/auto/-1; min-width:0; }\n" +
-        "#ct-bays summary { position:relative; list-style:none; cursor:pointer; box-sizing:border-box; height:34px; line-height:34px; padding:0 10px 0 136px; overflow:hidden; text-overflow:ellipsis; font-size:12px; }\n" +
+        "#ct-bays summary { position:relative; list-style:none; cursor:pointer; box-sizing:border-box; height:34px; line-height:34px; padding:0 10px 0 calc(var(--bay-w1) + var(--bay-w2) + 10px); overflow:hidden; text-overflow:ellipsis; font-size:12px; }\n" +
         "#ct-bays summary:hover, #ct-bays details[open] summary { background:var(--secondary); }\n" +
-        "#ct-bays details:not([open]) summary::after { content:''; position:absolute; left:136px; right:30px; bottom:3px; height:2px; border-radius:1px; background:var(--split,none); }\n" +
+        "#ct-bays details:not([open]) summary::after { content:''; position:absolute; left:calc(var(--bay-w1) + var(--bay-w2) + 10px); right:30px; bottom:3px; height:2px; border-radius:1px; background:var(--split,none); }\n" +
         "#ct-bays summary::before { content:''; float:right; width:6px; height:6px; border:solid var(--muted-foreground); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin:12px 3px 0 10px; }\n" +
         "#ct-bays details[open] summary::before { transform:rotate(225deg); margin-top:15px; }\n" +
         "#ct-bays summary:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }\n" +
@@ -334,7 +339,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         "#ct-bays .ct-dot::after { content:''; width:15px; height:15px; background:white; border:2px solid #222; border-radius:50%; }\n" +
         "#ct-bays .ct-dot:focus-visible { outline:2px solid white; z-index:2; }\n" +
         "#ct-bays .ct-choices { display:block; max-height:140px; overflow:auto; scrollbar-width:thin; padding:0 10px; }\n" +
-        "#ct-bays .ct-bay { display:grid; grid-template-columns:54px 72px 1fr; white-space:nowrap; }\n" +
+        "#ct-bays .ct-bay { display:grid; grid-template-columns:var(--bay-w1) var(--bay-w2) 1fr; white-space:nowrap; }\n" +
         "#ct-bays .ct-bay + .ct-bay { border-top:1px solid var(--border); }\n" +
         "#ct-bays .ct-bay-label, #ct-bays .ct-state { grid-row:1; align-self:start; height:34px; line-height:34px; z-index:1; pointer-events:none; }\n" +
         "#ct-bays .ct-bay-label { grid-column:1; padding-left:10px; font-weight:600; font-size:12px; }\n" +
@@ -347,9 +352,8 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         "#ct-log .ct-log-time { color:var(--muted-foreground); flex-shrink:0; font-size:11px; }\n" +
         "#ct-auto-overlay ::selection { background: var(--primary); color: var(--primary-foreground); }";
       fontStyle.textContent += `
-        #ct-glass-row { padding:6px 0 0; }
-        #ct-glass-value { float:right; color:var(--muted-foreground); }
-        #ct-auto-overlay #ct-glass { width:100%; margin:4px 0 0; height:24px; cursor:pointer; accent-color:var(--ring); }
+        #ct-glass-value { color:var(--muted-foreground); min-width:34px; text-align:right; flex-shrink:0; }
+        #ct-auto-overlay #ct-glass { flex:1; min-width:0; margin:0; height:24px; cursor:pointer; accent-color:var(--ring); }
         #ct-auto-overlay[data-theme^="aero"] {
           box-sizing:border-box; padding:0 6px 6px; border:1px solid #22384e; border-radius:8px;
           box-shadow:inset 0 0 0 1px #ffffffa6, 0 6px 20px #0008;
@@ -449,12 +453,11 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-dot::after { width:9px; height:20px; border:1px solid var(--edge); border-radius:2px 2px 5px 5px; }
         #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-dot:hover::after { background:var(--hot); border-color:var(--hot-edge); }
         #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(#ct-bays,#ct-log,#ct-race-status) { border-radius:0; border-color:var(--input); background:var(--well); }
-        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays summary { height:28px; line-height:27px; border:1px solid transparent; border-radius:3px; }
-        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays :is(.ct-bay-label,.ct-state) { height:28px; line-height:28px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays summary { border:1px solid transparent; border-radius:3px; }
         #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays .ct-bay + .ct-bay { border-top:0; }
         #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays summary:hover, #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays details[open] summary { background:var(--row); border-color:var(--row-edge); box-shadow:inset 0 0 0 1px #ffffff40; }
-        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays summary::before { width:7px; height:4px; border:0; transform:none; margin:12px 2px 0 10px; background:var(--arrow) no-repeat; }
-        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays details[open] summary::before { transform:rotate(180deg); margin-top:12px; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays summary::before { width:7px; height:4px; border:0; transform:none; margin:0; background:var(--arrow) no-repeat; }
+        #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel #ct-bays details[open] summary::before { transform:rotate(180deg); }
         #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel .ct-log-line { padding:2px 0!important; border-top:0!important; }
         #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel button { border-radius:3px; font-weight:400; }
         #ct-auto-overlay[data-theme^="aero"] #ct-auto-panel :is(#ct-clear-log,#ct-emergency-all,.ct-equal) { height:23px; padding:0 10px; font-size:12px; }
@@ -477,6 +480,166 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
         #ct-auto-overlay[data-theme="aero"] #ct-auto-panel::-webkit-scrollbar-button:single-button:vertical:increment, #ct-auto-overlay[data-theme="aero"] #ct-auto-panel ::-webkit-scrollbar-button:single-button:vertical:increment { background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><path d='M1 3h7L4.5 7z' fill='%23444'/></svg>") center no-repeat,var(--bar); }
         #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel::-webkit-scrollbar-button:single-button:vertical:decrement, #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel ::-webkit-scrollbar-button:single-button:vertical:decrement { background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><path d='M1 6h7L4.5 2z' fill='%23cfe4f7'/></svg>") center no-repeat,var(--bar); }
         #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel::-webkit-scrollbar-button:single-button:vertical:increment, #ct-auto-overlay[data-theme="aero-dark"] #ct-auto-panel ::-webkit-scrollbar-button:single-button:vertical:increment { background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><path d='M1 3h7L4.5 7z' fill='%23cfe4f7'/></svg>") center no-repeat,var(--bar); }
+      `;
+      // Size from the overlay itself, including the Aero frame and the space left after dragging.
+      fontStyle.textContent += `
+        #ct-auto-overlay [hidden] { display:none!important; }
+        #ct-auto-overlay #ct-auto-bar { box-sizing:border-box; }
+        #ct-auto-overlay #ct-auto-bar h2 { white-space:nowrap; }
+        #ct-auto-overlay #ct-auto-status { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+        #ct-auto-overlay #ct-auto-panel {
+          display:flex!important; flex-direction:column; overflow:hidden;
+          font-size:13px; line-height:1.45; padding:12px!important;
+        }
+        #ct-auto-overlay #ct-auto-panel[hidden] { display:none!important; }
+        #ct-auto-panel > [role=tablist], #ct-auto-panel > .ct-activity { flex:none; }
+        #ct-auto-panel > [role=tabpanel] {
+          overflow:auto; min-height:0; overscroll-behavior:contain; scrollbar-width:thin;
+          padding:2px; margin:-2px;
+        }
+        #ct-auto-overlay #ct-auto-panel #ct-log {
+          flex:none; max-height:clamp(32px,calc(var(--panel-height) * .14),112px);
+          font-size:13px; box-sizing:border-box;
+        }
+        #ct-auto-overlay #ct-auto-panel :is(.ct-log-time,#ct-next,.ct-state) { font-size:12px; }
+        #ct-auto-overlay #ct-auto-panel .ct-activity { flex-wrap:wrap; margin:8px 0 4px; padding-top:8px; }
+        #ct-auto-overlay #ct-auto-panel .ct-section h3 {
+          text-transform:none; letter-spacing:normal; font-size:13px; line-height:1.4;
+        }
+        #ct-auto-overlay #ct-auto-panel .ct-field { margin-bottom:8px; }
+        #ct-auto-overlay #ct-auto-panel .ct-field label { flex-basis:112px; }
+        #ct-auto-overlay #ct-auto-panel .ct-field span { min-width:0; font-size:12px; }
+        #ct-auto-overlay #ct-auto-panel :is(select, input, button) { font-size:13px; }
+        #ct-auto-overlay #ct-auto-panel :is(select, input[type=number], input[type=search]) { height:32px; }
+        #ct-auto-overlay #ct-auto-panel .ct-field input[type=number] { width:68px; }
+        #ct-auto-overlay #ct-auto-panel .ct-race-actions button { min-width:0; height:auto; min-height:32px; padding:4px; }
+        #ct-auto-overlay #ct-auto-panel #ct-bays {
+          --bay-w1:60px; --bay-w2:80px; margin-bottom:12px;
+          max-height:clamp(112px,calc(var(--panel-height) - 426px),420px);
+        }
+        #ct-auto-overlay #ct-auto-panel #ct-bays:has(details[open]) { max-height:none; overflow:visible; }
+        #ct-auto-overlay #ct-auto-panel #ct-bays .ct-bay { grid-template-columns:var(--bay-w1) var(--bay-w2) minmax(0,1fr); }
+        #ct-auto-overlay #ct-auto-panel #ct-bays :is(.ct-bay-label,.ct-state) {
+          height:auto; min-height:32px; line-height:32px;
+        }
+        #ct-auto-overlay #ct-auto-panel #ct-bays :is(.ct-bay-label,summary) { font-size:13px; }
+        #ct-auto-overlay #ct-auto-panel #ct-bays summary {
+          display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; min-height:32px; height:auto;
+          gap:8px; white-space:normal; line-height:18px; padding:6px 28px 6px calc(var(--bay-w1) + var(--bay-w2));
+        }
+        #ct-auto-overlay #ct-auto-panel #ct-bays details summary::before { position:absolute; right:10px; top:44%; margin:0; }
+        #ct-auto-overlay #ct-auto-panel #ct-bays summary::after { left:calc(var(--bay-w1) + var(--bay-w2)); }
+        #ct-bays .ct-job-name { overflow-wrap:anywhere; }
+        #ct-bays .ct-metric { font-variant-numeric:tabular-nums; color:var(--muted-foreground); font-size:12px; text-align:right; }
+        #ct-auto-overlay #ct-bays details label { line-height:1.4; padding:2px 0; overflow-wrap:anywhere; gap:8px; }
+        #ct-auto-overlay #ct-bays .ct-share { gap:8px; overflow-wrap:anywhere; }
+        #ct-auto-overlay #ct-bays .ct-share strong { flex:none; }
+        #ct-auto-overlay #ct-bays .ct-choices { max-height:clamp(88px,22vh,168px); }
+        #ct-auto-overlay #ct-auto-panel :focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+        #ct-auto-overlay[data-theme=modern] {
+          --card:#1b1e21!important; --card-foreground:#f3f5f6!important; --background:#15181b!important;
+          --secondary:#292e33!important; --muted-foreground:#bdc4cb!important; --ring:#ffbf55!important;
+          --primary:#ffbf55!important; --primary-foreground:#211b10!important; --input:#515960!important;
+          --radius-md:4px!important; --radius-xl:8px!important; --radius-sm:4px!important;
+          box-shadow:0 6px 24px #0004; border-radius:8px;
+        }
+        #ct-auto-overlay[data-theme=modern] #ct-auto-bar {
+          padding:6px 8px 4px 14px!important; border-bottom:0!important; gap:4px!important;
+        }
+        #ct-auto-overlay[data-theme=modern] #ct-auto-bar h2 { font-size:14px!important; }
+        #ct-auto-overlay[data-theme=modern] #ct-auto-panel { padding-top:0!important; box-shadow:none!important; }
+        #ct-auto-overlay[data-theme=modern] [role=tablist] {
+          background:transparent!important; border-radius:0!important; padding:0!important; border-bottom:1px solid var(--input);
+        }
+        #ct-auto-overlay[data-theme=modern] [role=tab] { background:transparent; border-radius:0; padding:8px 4px; }
+        #ct-auto-overlay[data-theme=modern] [role=tab]:hover { color:white; }
+        #ct-auto-overlay[data-theme=modern] [aria-selected=true] { color:var(--primary); box-shadow:0 2px var(--primary); }
+        #ct-auto-overlay[data-theme=modern] #ct-auto-panel .ct-section h3 { font-weight:500; color:var(--foreground); }
+        #ct-auto-overlay[data-theme=modern] #ct-bays, #ct-auto-overlay[data-theme=modern] #ct-log {
+          background:transparent; border:0; border-radius:0; padding:0;
+        }
+        #ct-auto-overlay[data-theme=modern] #ct-bays .ct-bay-label { padding-left:2px; font-weight:500; }
+        #ct-auto-overlay[data-theme=modern] #ct-bays .ct-bay { border-bottom:1px solid var(--border); border-top:0; }
+        #ct-auto-overlay[data-theme=modern] #ct-bays summary { color:var(--foreground); }
+        #ct-auto-overlay[data-theme=modern] #ct-bays .ct-state { color:var(--muted-foreground); }
+        #ct-auto-overlay[data-theme=modern] #ct-bays [data-state="1"]::before { background:#81d8ab; }
+        #ct-auto-overlay[data-theme=modern] #ct-bays [data-state="3"]::before { background:var(--primary); }
+        #ct-auto-overlay[data-theme=modern] #ct-bays [data-state="4"]::before { background:#ff9090; }
+        #ct-auto-overlay[data-theme=modern] #ct-launch-btn:not([data-stop=true]) { background:var(--secondary)!important; color:var(--foreground)!important; }
+        #ct-auto-overlay[data-theme^=aero] #ct-auto-bar { background:linear-gradient(#ffffff91,#d8edff73)!important; }
+        #ct-auto-overlay[data-theme=aero-dark] #ct-auto-bar { background:linear-gradient(#26374c9c,#102136c9)!important; }
+        #ct-auto-overlay[data-theme^=aero] #ct-auto-panel { font-size:13px; }
+        #ct-auto-overlay[data-theme^=aero] #ct-auto-panel #ct-bays summary { padding-block:5px; height:auto; line-height:18px; }
+        #ct-auto-overlay[data-theme^=aero] #ct-auto-panel :is(#ct-race-scan,#ct-clear-log,#ct-emergency-all,.ct-equal,#ct-startstop) { min-height:28px; }
+        #ct-auto-overlay[data-theme^=aero] #ct-auto-panel .ct-action { min-height:32px; }
+        #ct-auto-overlay[data-theme^=aero] #ct-auto-panel input::placeholder { color:var(--muted-foreground); opacity:1; }
+        #ct-auto-overlay[data-theme=aero-dark] #ct-auto-panel { --muted-foreground:#c7d8e8; --input:#7991a9; }
+        #ct-auto-overlay[data-theme=aero-dark] #ct-auto-panel .ct-action:not([data-stop=true]) {
+          background:linear-gradient(#276d9c,#1e567e 48%,#10436b 52%,#17567e)!important;
+        }
+        @container (max-width:399px) {
+          #ct-auto-overlay #ct-auto-panel .ct-field { flex-wrap:wrap; gap:6px; }
+          #ct-auto-overlay #ct-auto-panel .ct-field label { flex-basis:100%; }
+          #ct-auto-overlay #ct-auto-panel .ct-backup { display:grid; grid-template-columns:20px 1fr; }
+          #ct-auto-panel .ct-backup input { grid-area:1/1; }
+          #ct-auto-panel .ct-backup span { grid-column:2; }
+          #ct-auto-overlay #ct-auto-panel #ct-bays .ct-bay { grid-template-columns:1fr auto; }
+          #ct-auto-overlay #ct-auto-panel #ct-bays :is(.ct-bay-label,.ct-state) { height:24px; min-height:24px; line-height:24px; padding:0 8px; }
+          #ct-auto-overlay[data-theme] #ct-auto-panel #ct-bays summary { padding:24px 24px 6px 8px; }
+          #ct-auto-overlay[data-theme] #ct-auto-panel #ct-bays details summary::before { top:auto; bottom:12px; margin:0; }
+          #ct-auto-overlay #ct-auto-panel #ct-bays summary::after { left:8px; }
+          #ct-auto-panel .ct-activity #ct-next:not(:empty) { order:1; flex-basis:100%; }
+        }
+        @container (max-width:340px) {
+          #ct-auto-overlay #ct-auto-panel { padding:8px!important; }
+          #ct-auto-overlay #ct-auto-bar { gap:0!important; padding-inline:4px!important; }
+          #ct-auto-status::before { content:none; }
+          #ct-auto-overlay #ct-auto-bar #ct-auto-status { margin-right:4px; }
+          #ct-auto-overlay #ct-auto-panel .ct-section button { padding-inline:6px; }
+          #ct-auto-panel .ct-race-actions { flex-wrap:wrap; }
+          #ct-auto-overlay #ct-auto-panel [role=tab] { padding-inline:2px; min-width:0; }
+        }
+        @media (max-height:480px) {
+          #ct-auto-overlay #ct-auto-panel { padding-block:4px!important; }
+          #ct-auto-overlay #ct-auto-panel .ct-activity { margin:4px 0; padding-top:4px; }
+          #ct-auto-overlay #ct-auto-panel [role=tablist] { margin-bottom:6px!important; }
+        }
+      `;
+      fontStyle.textContent += `
+        #ct-auto-overlay #ct-auto-bar { touch-action:none; cursor:grab!important; }
+        #ct-auto-overlay[data-gesture] { backdrop-filter:none; }
+        #ct-auto-overlay[data-gesture="move"] { will-change:transform; }
+        #ct-auto-overlay[data-gesture="move"] #ct-auto-bar { cursor:grabbing!important; }
+        #ct-auto-overlay #ct-resize {
+          position:absolute; bottom:0; right:0; width:22px; height:22px; padding:0 3px 3px 0;
+          border:none; background:transparent; color:var(--muted-foreground); cursor:nwse-resize;
+          touch-action:none; align-items:end; justify-content:end; z-index:3;
+        }
+        #ct-auto-overlay[data-theme=aero] #ct-resize { color:#214669; }
+        #ct-auto-overlay[data-theme=aero-dark] #ct-resize { color:#def; }
+        #ct-auto-overlay #ct-resize:hover { color:var(--ring); }
+        #ct-auto-overlay #ct-auto-panel[hidden] + #ct-resize { display:none; }
+        #ct-auto-overlay #ct-auto-panel #ct-log { padding-right:16px; }
+        #ct-auto-overlay[data-sized] #ct-auto-panel { height:var(--panel-height); }
+        #ct-auto-overlay[data-sized] #ct-auto-panel > [role=tabpanel] { flex:1 1 auto; }
+        #ct-auto-overlay[data-sized] #ct-auto-panel #ct-bays:not(:has(details[open])) {
+          max-height:max(112px,calc(var(--panel-height) - 420px));
+        }
+        #ct-auto-overlay #ct-auto-panel #ct-bays summary.ct-multi {
+          grid-template-columns:auto minmax(0,1fr);
+        }
+        #ct-auto-overlay #ct-bays .ct-multi .ct-metric { white-space:normal; word-spacing:2px; }
+        #ct-auto-overlay[data-theme^=aero] #ct-auto-panel #ct-bays details:not([open]) summary.ct-multi {
+          padding-bottom:14px;
+        }
+        #ct-auto-overlay[data-theme^=aero] #ct-auto-panel #ct-bays details:not([open]) summary.ct-multi::after {
+          height:8px; bottom:3px; border-radius:2px;
+          box-shadow:0 0 0 1px var(--edge),inset 0 1px #ffffff60;
+        }
+        #ct-auto-overlay[data-theme^=aero] #ct-bays .ct-multi .ct-metric { color:var(--foreground); font-weight:600; }
+        @container (max-width:399px) {
+          #ct-auto-overlay[data-theme^=aero] #ct-auto-panel #ct-bays details:not([open]) summary.ct-multi::before { bottom:20px; }
+        }
       `;
       document.head.appendChild(fontStyle);
     } catch (e) {}
@@ -543,14 +706,20 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     // Restore saved position (panel collapsed-state is restored further below,
     // after panel/hideBtn/panelHidden are declared)
     let savedCollapsed = false;
+    let panelX = 20, panelY = 60;
+    function placePanel(x, y) {
+      panelX = Math.round(x);
+      panelY = Math.round(y);
+      host.style.transform = `translate3d(${panelX}px,${panelY}px,0)`;
+    }
     try {
       const saved = JSON.parse(localStorage.getItem('ctAutoOverlayV2') || '{}');
-      if (saved.x != null && saved.y != null) {
-        host.style.left = Math.max(0, Math.min(saved.x, window.innerWidth - host.offsetWidth)) + 'px';
-        host.style.top = saved.y + 'px';
-        host.style.right = 'auto';
+      if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+        panelX = saved.x;
+        panelY = saved.y;
       }
       savedCollapsed = !!saved.collapsed;
+      host.querySelector('#ct-auto-panel').hidden = savedCollapsed;
     } catch (e) {}
 
     const bar = host.querySelector('#ct-auto-bar');
@@ -558,13 +727,116 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     const statusEl = host.querySelector('#ct-auto-status');
     const logEl = host.querySelector('#ct-log');
     host.querySelector('#ct-clear-log').addEventListener('click', () => logEl.replaceChildren());
+    const autoWidth = host.style.width;
+    let preferredSize = null;
+    try {
+      const size = JSON.parse(localStorage.getItem('ctPanelSize'));
+      if (size && Number.isFinite(size.width) && Number.isFinite(size.height)) preferredSize = size;
+    } catch (e) {}
     function fitPanel() {
       if (host.style.display === 'none') return;
-      const top = Math.max(0, Math.min(host.offsetTop, window.innerHeight - bar.offsetHeight - 150));
-      host.style.top = top + 'px';
-      host.style.left = Math.max(0, Math.min(host.offsetLeft, window.innerWidth - host.offsetWidth)) + 'px';
-      host.style.setProperty('--panel-height', Math.max(0, window.innerHeight - top - bar.offsetHeight - 8) + 'px');
+      host.toggleAttribute('data-sized', !!preferredSize);
+      host.style.width = preferredSize ? Math.min(Math.max(300,preferredSize.width), window.innerWidth - 16) + 'px' : autoWidth;
+      const frame = bar.offsetHeight + (host.dataset.theme === 'modern' ? 0 : 8);
+      const minimum = panel.hidden ? frame : Math.min(320,frame + 260);
+      const top = Math.max(0, Math.min(panelY, window.innerHeight - minimum - 8));
+      const available = window.innerHeight - top - 8;
+      const height = preferredSize ? Math.min(Math.max(320,preferredSize.height),available) : available;
+      placePanel(Math.max(0, Math.min(panelX, window.innerWidth - host.offsetWidth)), top);
+      host.style.setProperty('--panel-height', Math.max(0, height - frame) + 'px');
     }
+    const grip = host.querySelector('#ct-resize');
+    function bounds() {
+      const left = panelX, top = panelY;
+      const frame = bar.offsetHeight + (host.dataset.theme === 'modern' ? 0 : 8);
+      return {left, top, frame, width:host.offsetWidth, height:host.offsetHeight,
+        viewportWidth:window.innerWidth, viewportHeight:window.innerHeight};
+    }
+    function resizeTo(width,height,box = bounds()) {
+      const maxWidth = Math.min(box.viewportWidth - 16, box.viewportWidth - box.left);
+      const maxHeight = box.viewportHeight - box.top - 8;
+      preferredSize = {
+        width: Math.min(maxWidth, Math.max(300, Math.round(width))),
+        height: Math.min(maxHeight, Math.max(320, Math.round(height)))
+      };
+      host.toggleAttribute('data-sized', true);
+      host.style.width = preferredSize.width + 'px';
+      host.style.setProperty('--panel-height', Math.max(0,preferredSize.height - box.frame) + 'px');
+    }
+    function saveSize() {
+      try {
+        if (preferredSize) localStorage.setItem('ctPanelSize', JSON.stringify(preferredSize));
+        else localStorage.removeItem('ctPanelSize');
+      } catch (e) {}
+    }
+    function savePosition() {
+      try {
+        localStorage.setItem('ctAutoOverlayV2', JSON.stringify({
+          x:panelX, y:panelY, collapsed:panel.hidden
+        }));
+      } catch (e) {}
+    }
+    // Measure once at pointer-down. Coalesce movement without forcing layout
+    // between writes, and commit the final position before releasing capture.
+    function beginGesture(e) {
+      const handle = e.currentTarget;
+      const moving = handle === bar;
+      if (!e.isPrimary || e.button !== 0 || host.dataset.gesture || (moving && e.target.closest('button'))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      handle.setPointerCapture(e.pointerId);
+      const box = bounds();
+      const minHeight = panel.hidden ? box.frame : Math.min(320,box.frame + 260);
+      host.dataset.gesture = moving ? 'move' : 'resize';
+      let dx = 0, dy = 0, nextFrame = 0;
+      function paint() {
+        nextFrame = 0;
+        if (moving) placePanel(box.left + dx, box.top + dy);
+        else resizeTo(box.width + dx, box.height + dy, box);
+      }
+      function update(event) {
+        if (event.pointerId !== e.pointerId) return;
+        event.stopPropagation();
+        dx = event.clientX - e.clientX;
+        dy = event.clientY - e.clientY;
+        if (moving) {
+          dx = Math.max(-box.left,Math.min(dx,box.viewportWidth - box.width - box.left));
+          dy = Math.max(-box.top,Math.min(dy,box.viewportHeight - minHeight - box.top - 8));
+        }
+        if (!nextFrame) nextFrame = requestAnimationFrame(paint);
+      }
+      function finish(event) {
+        if (event.pointerId !== e.pointerId) return;
+        if (event.type === 'pointerup' && (dx || dy || event.clientX !== e.clientX || event.clientY !== e.clientY)) update(event);
+        handle.removeEventListener('pointermove',update);
+        for (const type of endings) handle.removeEventListener(type,finish);
+        if (nextFrame) {
+          cancelAnimationFrame(nextFrame);
+          paint();
+        }
+        delete host.dataset.gesture;
+        if (moving) {
+          fitPanel();
+          savePosition();
+        } else saveSize();
+      }
+      const endings = ['pointerup','pointercancel','lostpointercapture'];
+      handle.addEventListener('pointermove',update);
+      for (const type of endings) handle.addEventListener(type,finish);
+    }
+    grip.addEventListener('pointerdown',beginGesture);
+    bar.addEventListener('pointerdown',beginGesture);
+    grip.addEventListener('dblclick', () => { preferredSize = null; fitPanel(); saveSize(); });
+    grip.addEventListener('keydown', e => {
+      const steps = {ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]};
+      if (e.key === 'Enter' || e.key === ' ') { preferredSize = null; fitPanel(); }
+      else if (Object.hasOwn(steps,e.key)) {
+        const [x,y] = steps[e.key];
+        resizeTo(host.offsetWidth + x, host.offsetHeight + y);
+      } else return;
+      e.preventDefault();
+      saveSize();
+    });
     const theme = host.querySelector('#ct-theme');
     const glass = host.querySelector('#ct-glass');
     function applyAppearance() {
@@ -618,45 +890,20 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     } catch (e) {}
     setActiveTab(activeTab, false);
 
-    // Drag to relocate (header bar only)
-    let dragging = false, dx = 0, dy = 0;
-    bar.addEventListener('mousedown', function (e) {
-      if (e.target.closest('button')) return;
-      dragging = true;
-      dx = e.clientX - host.offsetLeft;
-      dy = e.clientY - host.offsetTop;
-      bar.style.cursor = 'grabbing';
-      e.preventDefault();
-    });
-    document.addEventListener('mousemove', function (e) {
-      if (!dragging) return;
-      host.style.left = (e.clientX - dx) + 'px';
-      host.style.top = (e.clientY - dy) + 'px';
-      fitPanel();
-      host.style.right = 'auto';
-    });
-    document.addEventListener('mouseup', function () {
-      if (dragging) {
-        dragging = false;
-        bar.style.cursor = 'move';
-        // Save position
-        try { localStorage.setItem('ctAutoOverlayV2', JSON.stringify({ x: host.offsetLeft, y: host.offsetTop, collapsed: panelHidden })); } catch (e) {}
-      }
-    });
-
     // Hide / show panel
     const hideBtn = host.querySelector('#ct-auto-hide');
     let panelHidden = false; // starts expanded
     if (savedCollapsed) {
       panelHidden = true;
-      panel.style.display = 'none';
+      panel.hidden = true;
       hideBtn.innerHTML = ICO.plus;
     }
     hideBtn.addEventListener('click', function () {
       panelHidden = !panelHidden;
-      panel.style.display = panelHidden ? 'none' : 'block';
+      panel.hidden = panelHidden;
       hideBtn.innerHTML = panelHidden ? ICO.plus : ICO.minus;
-      try { localStorage.setItem('ctAutoOverlayV2', JSON.stringify({ x: host.offsetLeft, y: host.offsetTop, collapsed: panelHidden })); } catch (e) {}
+      fitPanel();
+      savePosition();
     });
 
     // Close overlay entirely (hide only — the toolbar icon toggles it back)
@@ -760,12 +1007,14 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
     function equalShares(n) {
       return Array.from({length:n}, (_,i) => Math.floor(100/n) + Number(i < 100%n));
     }
-    function splitControl(panel, ids, shares, outputs) {
+    function splitControl(panel, ids, shares, outputs, summary, metric) {
       const track = document.createElement('div');
       track.className = 'ct-split';
       panel.append(track);
       const boundaries = [];
       function paint() {
+        metric.textContent = shares.map(n => n + '%').join(' ');
+        summary.title = ids.map((id,i) => ctJobById(id)[1] + ': ' + shares[i] + '%').join('\n');
         let end = 0;
         const stops = shares.map((share, i) => {
           const start = end;
@@ -858,8 +1107,17 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
       sel.replaceChildren(summary, search, choices, empty);
       const jobs = sortedJobs(mode);
       function refresh() {
-        summary.textContent = ids.length === 1 ? jobLabel(ctJobById(ids[0]), mode) : ids.length + ' jobs \u00b7 ' + ids.map(id => ctJobById(id)[1]).join(', ');
-        summary.title = summary.textContent;
+        const names = ids.map(id => ctJobById(id)[1]);
+        const job = ctJobById(ids[0]);
+        const name = document.createElement('span');
+        name.className = 'ct-job-name';
+        name.textContent = ids.length === 1 ? names[0] : ids.length + ' jobs';
+        const metric = document.createElement('span');
+        metric.className = 'ct-metric';
+        metric.textContent = ids.length === 1 ? jobLabel(job,mode).slice(names[0].length).replace(/^ [—·] /,'') : 'Split';
+        summary.replaceChildren(name, metric);
+        summary.classList.toggle('ct-multi', ids.length > 1);
+        summary.title = ids.length === 1 ? jobLabel(job,mode) : names.join(', ');
         for (const cb of choices.querySelectorAll('input')) {
           cb.checked = ids.includes(cb.value);
           cb.disabled = cb.checked ? ids.length === 1 : ids.length >= 5 || ctIsLocked(ctJobById(cb.value));
@@ -878,7 +1136,7 @@ if (!/cartown\.fbgamesweb\.com/.test(location.hostname)) {
           panel.append(row);
           return output;
         });
-        splitControl(panel, ids, shares, outputs);
+        splitControl(panel, ids, shares, outputs, summary, metric);
       }
       for (const job of jobs) {
         const label = document.createElement('label');
