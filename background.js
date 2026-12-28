@@ -6,7 +6,7 @@
 async function ensureEngine(tabId) {
   const has = await chrome.scripting.executeScript({
     target: { tabId: tabId },
-    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && typeof window.__ctScanCars === 'function' && window.__ctEngineVer === '3.22.1'; },
+    func: function () { return typeof window.__ctAutoTick === 'function' && typeof window.__ctAutoRun === 'function' && typeof window.__ctRaceArm === 'function' && typeof window.__ctScanCars === 'function' && window.__ctEngineVer === '3.24.2'; },
     world: 'MAIN'
   });
   if (!has || !has[0] || !has[0].result) {
